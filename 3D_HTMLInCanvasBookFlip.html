@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTML-in-Canvas — Interactive Page-Curl Book</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-desk: #0d111a;
+      --bg-panel: rgba(17, 24, 39, 0.82);
+      --border-subtle: rgba(212, 180, 131, 0.22);
+      --gold: #d4b483;
+      --gold-soft: rgba(212, 180, 131, 0.16);
+      --text-ui: #f1f5f9;
+      --text-muted: #94a3b8;
+      --paper-bg: #f8f3e7;
+      --paper-ink: #2a241e;
+      --paper-muted: #6c6155;
+      --paper-accent: #8c5a2b;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 22px 16px;
+      background:
+        radial-gradient(ellipse at 50% 25%, rgba(180, 138, 84, 0.14), transparent 55%),
+        radial-gradient(circle at 15% 85%, rgba(56, 189, 248, 0.08), transparent 45%),
+        linear-gradient(180deg, #0b0f19 0%, #131826 100%);
+      color: var(--text-ui);
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif;
+    }
+
+    .app {
+      width: min(100%, 940px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ========================================
+       ヘッダー・API ステータス
+       ======================================== */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    .title-group h1 {
+      font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #f8f3e7;
+      font-family: "Yu Mincho", "Hiragino Mincho ProN", Georgia, serif;
+    }
+
+    .title-group p {
+      margin-top: 4px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text-muted);
+    }
+
+    .status-pill::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .status-pill.is-supported {
+      color: #a7f3d0;
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(6, 78, 59, 0.35);
+    }
+
+    .status-pill.is-supported::before {
+      background: #34d399;
+      box-shadow: 0 0 10px #34d399;
+    }
+
+    .status-pill.is-unsupported {
+      color: #fecdd3;
+      border-color: rgba(251, 113, 133, 0.45);
+      background: rgba(136, 19, 55, 0.35);
+    }
+
+    .status-pill.is-unsupported::before {
+      background: #fb7185;
+    }
+
+    .api-notice {
+      display: none;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      background: rgba(136, 19, 55, 0.25);
+      color: #ffe4e6;
+      font-size: 0.86rem;
+      line-height: 1.65;
+    }
+
+    .api-notice.is-visible {
+      display: block;
+    }
+
+    .api-notice code {
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.35);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.84em;
+    }
+
+    /* ========================================
+       Canvas ブックステージ
+       ======================================== */
+    .stage-shell {
+      position: relative;
+      border-radius: 22px;
+      border: 1px solid var(--border-subtle);
+      background:
+        radial-gradient(ellipse at 50% 48%, rgba(49, 40, 32, 0.58), rgba(11, 15, 25, 0.94)),
+        #0f1420;
+      box-shadow:
+        0 26px 70px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    #book-canvas {
+      display: block;
+      width: 100%;
+      height: 590px;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .stage-hud {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      font-size: 0.74rem;
+      color: rgba(212, 180, 131, 0.85);
+    }
+
+    .hud-tag {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(11, 15, 25, 0.72);
+      border: 1px solid rgba(212, 180, 131, 0.22);
+      backdrop-filter: blur(6px);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    /* ========================================
+       HTML-in-Canvas 内に配置する本の各ページ (drawable)
+       ======================================== */
+    .book-page {
+      width: 360px;
+      height: 480px;
+      padding: 34px 30px 28px;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.55), transparent 55%),
+        linear-gradient(180deg, #faf5ea 0%, #f3ead8 100%);
+      color: var(--paper-ink);
+      font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* ページの繊細な内枠飾り */
+    .book-page::before {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border: 1px solid rgba(140, 90, 43, 0.22);
+      pointer-events: none;
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      color: var(--paper-muted);
+      border-bottom: 1px solid rgba(140, 90, 43, 0.18);
+      padding-bottom: 8px;
+    }
+
+    .page-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 13px;
+      padding: 14px 0;
+    }
+
+    .page-footer {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.74rem;
+      color: var(--paper-muted);
+      letter-spacing: 0.12em;
+    }
+
+    .page-footer::before,
+    .page-footer::after {
+      content: "";
+      width: 24px;
+      height: 1px;
+      background: rgba(140, 90, 43, 0.3);
+    }
+
+    /* 扉ページ（P.1） */
+    .cover-body {
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .cover-kicker {
+      font-size: 0.7rem;
+      letter-spacing: 0.24em;
+      color: var(--paper-accent);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-weight: 700;
+    }
+
+    .cover-title {
+      font-size: 1.78rem;
+      line-height: 1.45;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #201a14;
+    }
+
+    .cover-title ruby rt,
+    .chapter-title ruby rt,
+    .story-text ruby rt {
+      font-size: 0.52em;
+      color: var(--paper-accent);
+      letter-spacing: 0.04em;
+    }
+
+    .cover-sub {
+      font-size: 0.78rem;
+      color: var(--paper-muted);
+      line-height: 1.7;
+    }
+
+    .ex-libris {
+      margin-top: 6px;
+      padding: 8px 16px;
+      border: 1px double rgba(140, 90, 43, 0.45);
+      font-size: 0.72rem;
+      color: var(--paper-accent);
+      letter-spacing: 0.12em;
+    }
+
+    /* 本文ページ */
+    .chapter-num {
+      font-size: 0.7rem;
+      letter-spacing: 0.22em;
+      color: var(--paper-accent);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-weight: 700;
+    }
+
+    .chapter-title {
+      font-size: 1.24rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #1f1914;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(140, 90, 43, 0.22);
+    }
+
+    .story-text {
+      font-size: 0.84rem;
+      line-height: 1.95;
+      text-align: justify;
+      text-indent: 1em;
+      color: #2c2620;
+    }
+
+    .drop-cap::first-letter {
+      float: left;
+      font-size: 2.3rem;
+      line-height: 0.92;
+      padding-right: 7px;
+      padding-top: 3px;
+      color: var(--paper-accent);
+      font-weight: 700;
+    }
+
+    .drop-cap {
+      text-indent: 0;
+    }
+
+    /* 天文時計ボックス（P.3） */
+    .astro-clock-box {
+      margin-top: 4px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #1d2436 0%, #121725 100%);
+      border: 1px solid rgba(212, 180, 131, 0.45);
+      color: #f8f3e7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .astro-clock-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      color: #d4b483;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+
+    .astro-clock-time {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fef3c7;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 観測チェックリスト（P.4） */
+    .illust-frame {
+      border-radius: 10px;
+      background: linear-gradient(180deg, #161d31 0%, #242b47 100%);
+      border: 1px solid rgba(140, 90, 43, 0.35);
+      padding: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+    }
+
+    .checklist label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(140, 90, 43, 0.08);
+      border: 1px solid rgba(140, 90, 43, 0.18);
+      font-size: 0.78rem;
+      color: #2f2821;
+      cursor: pointer;
+    }
+
+    .checklist input[type="checkbox"] {
+      accent-color: #8c5a2b;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .checklist input[type="checkbox"]:checked + span {
+      text-decoration: line-through;
+      color: #7c6f62;
+    }
+
+    /* 縦書き詩ボックス（P.5） */
+    .vertical-poem-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: rgba(140, 90, 43, 0.07);
+      border: 1px solid rgba(140, 90, 43, 0.2);
+    }
+
+    .vertical-poem {
+      writing-mode: vertical-rl;
+      height: 142px;
+      font-size: 0.82rem;
+      line-height: 2;
+      letter-spacing: 0.12em;
+      color: #3a2d21;
+    }
+
+    /* 書き込みノート（P.6） */
+    .margin-note-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+    }
+
+    .margin-note-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--paper-accent);
+    }
+
+    .margin-textarea {
+      width: 100%;
+      height: 122px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(140, 90, 43, 0.35);
+      background: rgba(255, 253, 248, 0.85);
+      color: #2a241e;
+      font: inherit;
+      font-size: 0.82rem;
+      line-height: 1.65;
+      resize: none;
+      outline: none;
+    }
+
+    .margin-textarea:focus {
+      border-color: #8c5a2b;
+      box-shadow: 0 0 0 3px rgba(140, 90, 43, 0.16);
+    }
+
+    .star-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(29, 36, 54, 0.92);
+      color: #fef3c7;
+      font-size: 0.78rem;
+    }
+
+    .star-btn {
+      padding: 6px 12px;
+      border: 1px solid rgba(212, 180, 131, 0.5);
+      border-radius: 7px;
+      background: rgba(212, 180, 131, 0.18);
+      color: #fef3c7;
+      font: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .star-btn:hover {
+      background: rgba(212, 180, 131, 0.32);
+    }
+
+    /* 奥付（P.8） */
+    .colophon-box {
+      padding: 14px 16px;
+      border-top: 2px solid rgba(140, 90, 43, 0.45);
+      border-bottom: 2px solid rgba(140, 90, 43, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.76rem;
+      line-height: 1.7;
+      color: #3a3026;
+    }
+
+    .colophon-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #1f1914;
+    }
+
+    .return-cover-btn {
+      align-self: center;
+      margin-top: 8px;
+      padding: 9px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(140, 90, 43, 0.55);
+      background: #8c5a2b;
+      color: #faf5ea;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+
+    .return-cover-btn:hover {
+      background: #73471f;
+    }
+
+    /* ========================================
+       下部コントロールバー
+       ======================================== */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(212, 180, 131, 0.34);
+      background: rgba(212, 180, 131, 0.12);
+      color: #f8f3e7;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s, transform 0.12s, opacity 0.18s;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background: rgba(212, 180, 131, 0.24);
+      transform: translateY(-1px);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .spread-dots {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .spread-dot {
+      width: 28px;
+      height: 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 180, 131, 0.32);
+      background: rgba(212, 180, 131, 0.12);
+      cursor: pointer;
+      transition: background 0.2s, width 0.2s;
+    }
+
+    .spread-dot.is-active {
+      width: 40px;
+      background: var(--gold);
+      border-color: var(--gold);
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    @media (max-width: 820px) {
+      #book-canvas {
+        height: 460px;
+      }
+
+      .book-page {
+        width: 280px;
+        height: 390px;
+        padding: 22px 20px 18px;
+      }
+
+      .cover-title {
+        font-size: 1.38rem;
+      }
+
+      .story-text {
+        font-size: 0.74rem;
+        line-height: 1.72;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="title-group">
+        <h1>HTML-in-Canvas Page-Curl Book</h1>
+        <p>生きた HTML ページを折り目と影つきでしなやかにめくるインタラクティブ書物</p>
+      </div>
+      <div id="api-status" class="status-pill">API 確認中…</div>
+    </header>
+
+    <aside id="api-notice" class="api-notice" role="alert">
+      <strong>このブラウザーは HTML-in-Canvas API に未対応です。</strong><br>
+      <code>&lt;canvas content="drawable"&gt;</code>・<code>canvas.requestPaint()</code>・<code>ctx.drawElementImage()</code>
+      に対応した <strong>Chrome 157 以降</strong> などの対応ブラウザーでお試しください。
+    </aside>
+
+    <section class="stage-shell" aria-label="HTML-in-Canvas ブックステージ">
+      <div class="stage-hud" aria-hidden="true">
+        <span class="hud-tag">&lt;canvas content="drawable"&gt;</span>
+        <span id="page-indicator" class="hud-tag">PAGE 1–2 / 8</span>
+      </div>
+
+      <!--
+        HTML-in-Canvas 本体:
+        全 8 ページ（4 見開き）を drawable 子要素として配置。
+        現在見えているページだけを drawElementImage() で描画し、
+        ページをめくる際は折り目ラインの幾何学クリッピング＋鏡像回転で裏面ページをリアルに表現します。
+      -->
+      <canvas
+        id="book-canvas"
+        content="drawable"
+        aria-label="ページをめくれるインタラクティブ書物『硝子の天文台』"
+      >
+        <!-- ===== P.1：扉ページ ===== -->
+        <article class="book-page" data-page="0" drawable>
+          <header class="page-header">
+            <span>EX LIBRIS</span>
+            <span>NO. 01</span>
+          </header>
+          <div class="page-body cover-body">
+            <svg width="88" height="88" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="44" fill="none" stroke="#8c5a2b" stroke-width="1.2" stroke-dasharray="3 3" />
+              <circle cx="50" cy="50" r="34" fill="none" stroke="#8c5a2b" stroke-width="1" />
+              <path d="M50 12 L55 45 L88 50 L55 55 L50 88 L45 55 L12 50 L45 45 Z" fill="#8c5a2b" opacity="0.88" />
+              <circle cx="50" cy="50" r="6" fill="#faf5ea" stroke="#8c5a2b" stroke-width="1.5" />
+            </svg>
+            <p class="cover-kicker">INTERACTIVE SHORT STORY</p>
+            <h2 class="cover-title">
+              <ruby>硝子<rp>(</rp><rt>がらす</rt><rp>)</rp></ruby>の<ruby>天文台<rp>(</rp><rt>てんもんだい</rt><rp>)</rp></ruby>
+            </h2>
+            <p class="cover-sub">
+              — 紙の上で息づく HTML-in-Canvas 絵物語 —<br>
+              右下や左下の角をドラッグすると、<br>指先に合わせてページがしなやかにめくれます。
+            </p>
+            <div class="ex-libris">蔵書票：星見書房 特別版</div>
+          </div>
+          <footer class="page-footer">1</footer>
+        </article>
+
+        <!-- ===== P.2：第一章 ===== -->
+        <article class="book-page" data-page="1" drawable>
+          <header class="page-header">
+            <span>硝子の天文台</span>
+            <span>CHAPTER I</span>
+          </header>
+          <div class="page-body">
+            <p class="chapter-num">第一章</p>
+            <h2 class="chapter-title">
+              <ruby>星屑<rp>(</rp><rt>ほしくず</rt><rp>)</rp></ruby>の<ruby>書庫<rp>(</rp><rt>しょこ</rt><rp>)</rp></ruby>
+            </h2>
+            <p class="story-text drop-cap">
+              霧の深い丘の上に、古い<ruby>硝子<rp>(</rp><rt>がらす</rt><rp>)</rp></ruby>張りの天文台が建っていた。
+              真夜中になると、丸天井のすき間から細かな星明かりが差し込み、書架に並んだ革装丁の背文字をそっと照らし出す。
+            </p>
+            <p class="story-text">
+              書庫のいちばん奥に置かれた一冊だけは、ほかの本と少し違っていた。
+              開いた<ruby>頁<rp>(</rp><rt>ページ</rt><rp>)</rp></ruby>の中で時計の針が静かに時を刻み、読者が余白に記した言葉が、そのままインクの匂いをまとって息づくのである。
+            </p>
+            <p class="story-text">
+              さあ、右下の角にそっと指を掛けて、次の頁をめくってみよう。
+            </p>
+          </div>
+          <footer class="page-footer">2</footer>
+        </article>
+
+        <!-- ===== P.3：第二章 + リアルタイム天文時計 ===== -->
+        <article class="book-page" data-page="2" drawable>
+          <header class="page-header">
+            <span>硝子の天文台</span>
+            <span>CHAPTER II</span>
+          </header>
+          <div class="page-body">
+            <p class="chapter-num">第二章</p>
+            <h2 class="chapter-title">
+              <ruby>光<rp>(</rp><rt>ひかり</rt><rp>)</rp></ruby>を<ruby>折<rp>(</rp><rt>お</rt><rp>)</rp></ruby>り<ruby>畳<rp>(</rp><rt>たた</rt><rp>)</rp></ruby>む
+            </h2>
+            <p class="story-text drop-cap">
+              紙の端をつまんで持ち上げると、折り目の稜線に沿って淡い光と影が生まれる。
+              平らだった物語は一瞬だけ曲線を描き、裏側に隠れていた新しい夜空をそっとこちらへ運んでくる。
+            </p>
+            <p class="story-text">
+              この頁に埋め込まれた天文時計は、本物の DOM として動き続けている。
+              ページをゆっくりめくりながら覗き込めば、折れ曲がった紙の上でも秒の刻みが止まらないのが見えるはずだ。
+            </p>
+            <div class="astro-clock-box">
+              <div>
+                <div class="astro-clock-label">OBSERVATORY TIME</div>
+                <div style="font-size: 0.7rem; color: #94a3b8;">天文台・標準時（LIVE HTML）</div>
+              </div>
+              <time id="astro-clock" class="astro-clock-time">--:--:--</time>
+            </div>
+          </div>
+          <footer class="page-footer">3</footer>
+        </article>
+
+        <!-- ===== P.4：挿絵 + 観測チェックリスト ===== -->
+        <article class="book-page" data-page="3" drawable>
+          <header class="page-header">
+            <span>OBSERVATION LOG</span>
+            <span>CHAPTER II</span>
+          </header>
+          <div class="page-body">
+            <div class="illust-frame">
+              <svg width="240" height="118" viewBox="0 0 240 118" aria-hidden="true">
+                <circle cx="46" cy="34" r="16" fill="#fef3c7" />
+                <circle cx="53" cy="30" r="14" fill="#182036" />
+                <g stroke="#d4b483" stroke-width="0.9" opacity="0.7">
+                  <line x1="95" y1="30" x2="132" y2="48" />
+                  <line x1="132" y1="48" x2="165" y2="26" />
+                  <line x1="165" y1="26" x2="198" y2="44" />
+                  <line x1="132" y1="48" x2="152" y2="78" />
+                </g>
+                <g fill="#fef3c7">
+                  <circle cx="95" cy="30" r="2.6" />
+                  <circle cx="132" cy="48" r="3.2" />
+                  <circle cx="165" cy="26" r="2.4" />
+                  <circle cx="198" cy="44" r="2.8" />
+                  <circle cx="152" cy="78" r="2.2" />
+                  <circle cx="24" cy="74" r="1.3" opacity="0.7" />
+                  <circle cx="78" cy="84" r="1.4" opacity="0.6" />
+                  <circle cx="212" cy="22" r="1.5" opacity="0.8" />
+                </g>
+                <path d="M0 108 Q60 92 120 100 T240 94 L240 118 L0 118 Z" fill="#0f1526" />
+              </svg>
+            </div>
+            <p class="chapter-num">今夜の観測チェック（そのまま操作可能）</p>
+            <ul class="checklist">
+              <li>
+                <label>
+                  <input type="checkbox" checked>
+                  <span>丸天井のシャッターを開いて夜風を入れる</span>
+                </label>
+              </li>
+              <li>
+                <label>
+                  <input type="checkbox">
+                  <span>真鍮の望遠鏡で冬の六角形を観測する</span>
+                </label>
+              </li>
+              <li>
+                <label>
+                  <input type="checkbox">
+                  <span>次の見開きの余白に今日の感想を書き残す</span>
+                </label>
+              </li>
+            </ul>
+          </div>
+          <footer class="page-footer">4</footer>
+        </article>
+
+        <!-- ===== P.5：第三章 + 縦書きの詩 ===== -->
+        <article class="book-page" data-page="4" drawable>
+          <header class="page-header">
+            <span>硝子の天文台</span>
+            <span>CHAPTER III</span>
+          </header>
+          <div class="page-body">
+            <p class="chapter-num">第三章</p>
+            <h2 class="chapter-title">
+              <ruby>記<rp>(</rp><rt>しる</rt><rp>)</rp></ruby>された<ruby>余白<rp>(</rp><rt>よはく</rt><rp>)</rp></ruby>
+            </h2>
+            <p class="story-text drop-cap">
+              天文台の主は、どんな書物にも読者のための余白を残しておいた。
+              縦に並ぶ小さな詩句のとなりへ、思い思いの言葉を書き添えるたび、丸天井の夜空に新しい星がひとつ灯るという。
+            </p>
+            <div class="vertical-poem-wrap">
+              <p class="vertical-poem">
+                頁をめくる<br>
+                指先の風に<br>
+                古い星図が<br>
+                そっと揺れる<br>
+                まだ見ぬ夜へ
+              </p>
+            </div>
+          </div>
+          <footer class="page-footer">5</footer>
+        </article>
+
+        <!-- ===== P.6：書き込める読者の余白 ===== -->
+        <article class="book-page" data-page="5" drawable>
+          <header class="page-header">
+            <span>READER'S MARGIN</span>
+            <span>CHAPTER III</span>
+          </header>
+          <div class="page-body">
+            <p class="chapter-num">読者の余白（書き込んだ内容ごとめくれます）</p>
+            <div class="margin-note-form">
+              <label class="margin-note-label" for="reader-note">あなたの観測メモ</label>
+              <textarea
+                id="reader-note"
+                class="margin-textarea"
+                spellcheck="false"
+              >今夜の空は澄みわたり、紙の折り目から柔らかな星明かりがこぼれている。HTML-in-Canvas のおかげで、書いた文字のまま本をめくることができた。</textarea>
+
+              <div class="star-bar">
+                <span>夜空に灯した星：<strong id="star-count">7</strong> ✦</span>
+                <button id="add-star-btn" class="star-btn" type="button">✦ 星を灯す</button>
+              </div>
+            </div>
+            <p class="story-text" style="text-indent: 0; font-size: 0.76rem; color: #6c6155;">
+              ※ メモを書き換えてからページをめくると、編集後の文章がそのまま紙のカーブに乗って裏返ります。
+            </p>
+          </div>
+          <footer class="page-footer">6</footer>
+        </article>
+
+        <!-- ===== P.7：終章 ===== -->
+        <article class="book-page" data-page="6" drawable>
+          <header class="page-header">
+            <span>硝子の天文台</span>
+            <span>EPILOGUE</span>
+          </header>
+          <div class="page-body">
+            <p class="chapter-num">終章</p>
+            <h2 class="chapter-title">
+              <ruby>次<rp>(</rp><rt>つぎ</rt><rp>)</rp></ruby>の<ruby>頁<rp>(</rp><rt>ページ</rt><rp>)</rp></ruby>へ
+            </h2>
+            <p class="story-text drop-cap">
+              東の空がわずかに白み始めるころ、硝子の天文台は静かに丸天井を閉じる。
+              けれど書庫の机に開かれた一冊の中には、夜じゅう集めた星明かりと、読者の残した言葉がそのまま閉じ込められている。
+            </p>
+            <p class="story-text">
+              画面の上のテキストであっても、紙をめくる手触りと物語の余韻を宿すことはできる。
+              HTML の豊かな組版と Canvas の自由な表現が出会う場所で、新しい書物の旅はまだ始まったばかりだ。
+            </p>
+            <p style="text-align: right; font-size: 0.82rem; color: #8c5a2b; letter-spacing: 0.16em;">
+              — 了 —
+            </p>
+          </div>
+          <footer class="page-footer">7</footer>
+        </article>
+
+        <!-- ===== P.8：奥付 ===== -->
+        <article class="book-page" data-page="7" drawable>
+          <header class="page-header">
+            <span>COLOPHON</span>
+            <span>NO. 08</span>
+          </header>
+          <div class="page-body" style="justify-content: center; gap: 18px;">
+            <div class="colophon-box">
+              <div class="colophon-title">硝子の天文台 — 特別電子版</div>
+              <div>仕様：HTML-in-Canvas API（<code>&lt;canvas content="drawable"&gt;</code>）</div>
+              <div>描画：<code>ctx.drawElementImage()</code> + 折り目幾何学クリップ</div>
+              <div>特徴：ルビ・縦書き・リアルタイム時計・フォーム入力を保持したままページカールを実現</div>
+              <div>発行：星見書房 デジタル組版室</div>
+            </div>
+            <button id="return-cover-btn" class="return-cover-btn" type="button">
+              ↺ 最初の見開きへ戻る
+            </button>
+          </div>
+          <footer class="page-footer">8</footer>
+        </article>
+      </canvas>
+    </section>
+
+    <section class="controls" aria-label="ページ操作">
+      <button id="prev-btn" class="nav-btn" type="button" disabled>◀ 前のページ</button>
+      <div id="spread-dots" class="spread-dots" role="tablist" aria-label="見開き選択">
+        <button class="spread-dot is-active" type="button" data-spread="0" aria-label="1–2ページ"></button>
+        <button class="spread-dot" type="button" data-spread="1" aria-label="3–4ページ"></button>
+        <button class="spread-dot" type="button" data-spread="2" aria-label="5–6ページ"></button>
+        <button class="spread-dot" type="button" data-spread="3" aria-label="7–8ページ"></button>
+      </div>
+      <button id="next-btn" class="nav-btn" type="button">次のページ ▶</button>
+    </section>
+
+    <p class="hint">
+      操作方法：本の右下・左下の角をドラッグ（またはクリック）してめくる／下部ボタン・キーボードの ← → キーでもめくれます。各ページのチェックやメモ欄はそのまま編集できます。
+    </p>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("book-canvas");
+      const pages = Array.from(canvas.querySelectorAll(".book-page"));
+      const astroClockEl = document.getElementById("astro-clock");
+      const starCountEl = document.getElementById("star-count");
+      const addStarBtn = document.getElementById("add-star-btn");
+      const returnCoverBtn = document.getElementById("return-cover-btn");
+      const prevBtn = document.getElementById("prev-btn");
+      const nextBtn = document.getElementById("next-btn");
+      const statusEl = document.getElementById("api-status");
+      const noticeEl = document.getElementById("api-notice");
+      const indicatorEl = document.getElementById("page-indicator");
+      const spreadDots = Array.from(document.querySelectorAll(".spread-dot"));
+
+      const ctx = canvas.getContext("2d");
+      const TOTAL_SPREADS = pages.length / 2; // 4見開き = 8ページ
+
+      // ========================================
+      // 1. HTML-in-Canvas API 対応チェック
+      // ========================================
+      function isHtmlInCanvasAvailable() {
+        const probe = document.createElement("canvas");
+        probe.setAttribute("content", "drawable");
+        const probeCtx = probe.getContext("2d");
+        return (
+          probe.content === "drawable" &&
+          typeof probe.requestPaint === "function" &&
+          typeof probeCtx?.drawElementImage === "function"
+        );
+      }
+
+      const apiSupported = isHtmlInCanvasAvailable();
+      statusEl.textContent = apiSupported
+        ? "HTML-in-Canvas: 利用可能"
+        : "HTML-in-Canvas: 未対応ブラウザー";
+      statusEl.classList.add(apiSupported ? "is-supported" : "is-unsupported");
+      if (!apiSupported) {
+        noticeEl.classList.add("is-visible");
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+      }
+
+      // ========================================
+      // 2. ページ内のライブ HTML 機能（天文時計・星ボタン）
+      // ========================================
+      function updateAstroClock() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        astroClockEl.textContent = `${hh}:${mm}:${ss}`;
+      }
+      updateAstroClock();
+      setInterval(updateAstroClock, 500);
+
+      let stars = 7;
+      addStarBtn.addEventListener("click", () => {
+        stars += 1;
+        starCountEl.textContent = String(stars);
+      });
+
+      // ========================================
+      // 3. 幾何学ユーティリティ（半平面クリッピング & 制約）
+      // ========================================
+      const EPS = 1e-5;
+
+      // 凸多角形を半平面 { p | (p - M)·n <= 0 }（keepNegative=true）または >= 0 でクリップ
+      function clipPolygonHalfPlane(poly, mx, my, nx, ny, keepNegative) {
+        const sign = keepNegative ? -1 : 1;
+        const evalSide = (p) => sign * ((p.x - mx) * nx + (p.y - my) * ny);
+        const out = [];
+        const len = poly.length;
+
+        for (let i = 0; i < len; i++) {
+          const a = poly[i];
+          const b = poly[(i + 1) % len];
+          const sa = evalSide(a);
+          const sb = evalSide(b);
+          const inA = sa >= -EPS;
+          const inB = sb >= -EPS;
+
+          if (inA) out.push(a);
+          if (inA !== inB) {
+            const denom = sa - sb;
+            if (Math.abs(denom) > 1e-9) {
+              const t = sa / denom;
+              out.push({
+                x: a.x + (b.x - a.x) * t,
+                y: a.y + (b.y - a.y) * t,
+              });
+            }
+          }
+        }
+        return out;
+      }
+
+      // 点 p を折り目（点 M を通り単位法線 n）に対して鏡像反転
+      function reflectPoint(p, mx, my, nx, ny) {
+        const d = (p.x - mx) * nx + (p.y - my) * ny;
+        return {
+          x: p.x - 2 * d * nx,
+          y: p.y - 2 * d * ny,
+        };
+      }
+
+      // ドラッグされた角 P が背表紙（x = 0, y ∈ [0, H]）からちぎれないよう2円でクランプ
+      function constrainCorner(px, py, w, h) {
+        let x = px;
+        let y = py;
+
+        // 制約1：背表紙下端 (0, h) から半径 w 以内
+        const dx1 = x;
+        const dy1 = y - h;
+        const dist1 = Math.hypot(dx1, dy1);
+        if (dist1 > w) {
+          x = (dx1 / dist1) * w;
+          y = h + (dy1 / dist1) * w;
+        }
+
+        // 制約2：背表紙上端 (0, 0) から半径 sqrt(w^2 + h^2) 以内
+        const maxDiag = Math.hypot(w, h);
+        const dist2 = Math.hypot(x, y);
+        if (dist2 > maxDiag) {
+          x = (x / dist2) * maxDiag;
+          y = (y / dist2) * maxDiag;
+        }
+
+        return { x, y };
+      }
+
+      // ========================================
+      // 4. ブック状態・レイアウト座標
+      // ========================================
+      let currentSpread = 0; // 0 .. TOTAL_SPREADS - 1
+      let stageW = 900;
+      let stageH = 590;
+      let pageW = 360;
+      let pageH = 480;
+      let spineX = 450; // 背表紙中央 X（論理 CSS px）
+      let bookTop = 55; // 本の上端 Y（論理 CSS px）
+
+      // めくり状態
+      // flip = null | {
+      //   dir: "next" | "prev",
+      //   targetSpread: number,
+      //   px: number, py: number, // 本座標系（背表紙上端 = (0,0)）での引っ張られた角の位置
+      //   mode: "drag" | "auto" | "peek",
+      //   startX: number, startY: number,
+      //   endX: number, endY: number,
+      //   arcLift: number,
+      //   progress: number,
+      //   duration: number,
+      //   completing: boolean,
+      // }
+      let flip = null;
+      let flipQueue = []; // 複数見開きジャンプ用
+      let isDragging = false;
+      let dragPointerId = null;
+      let dragStartClientX = 0;
+      let dragStartClientY = 0;
+      let dragMoved = false;
+      let hoverCorner = null; // "next" | "prev" | null
+      let lastFrameTime = 0;
+      let rafId = 0;
+
+      function syncMetrics() {
+        const rect = canvas.getBoundingClientRect();
+        stageW = rect.width || 900;
+        stageH = rect.height || 590;
+        pageW = pages[0].offsetWidth || 360;
+        pageH = pages[0].offsetHeight || 480;
+        spineX = Math.round(stageW / 2);
+        bookTop = Math.round((stageH - pageH) / 2);
+      }
+
+      function syncPageInteractivity() {
+        const isIdle = !flip || flip.mode === "peek";
+        pages.forEach((el, idx) => {
+          const isVisibleSpread =
+            idx === currentSpread * 2 || idx === currentSpread * 2 + 1;
+          el.inert = !(isIdle && isVisibleSpread);
+        });
+      }
+
+      function updateUI() {
+        const leftNum = currentSpread * 2 + 1;
+        const rightNum = currentSpread * 2 + 2;
+        indicatorEl.textContent = `PAGE ${leftNum}–${rightNum} / ${pages.length}`;
+
+        if (apiSupported) {
+          const busy = Boolean(flip && flip.mode === "auto");
+          prevBtn.disabled = busy || currentSpread <= 0;
+          nextBtn.disabled = busy || currentSpread >= TOTAL_SPREADS - 1;
+        }
+
+        spreadDots.forEach((dot, idx) => {
+          dot.classList.toggle("is-active", idx === currentSpread);
+          dot.setAttribute("aria-selected", String(idx === currentSpread));
+        });
+        syncPageInteractivity();
+      }
+
+      // ========================================
+      // 5. めくりアニメーション制御
+      // ========================================
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function startAutoFlip(dir, fromX = null, fromY = null, completing = true) {
+        if (!apiSupported) return;
+        syncMetrics();
+
+        if (dir === "next" && currentSpread >= TOTAL_SPREADS - 1 && completing) return;
+        if (dir === "prev" && currentSpread <= 0 && completing) return;
+
+        const cornerX = dir === "next" ? pageW : -pageW;
+        const cornerY = pageH;
+        const destX = completing ? -cornerX : cornerX;
+        const destY = pageH;
+
+        const sx = fromX !== null ? fromX : cornerX;
+        const sy = fromY !== null ? fromY : cornerY;
+
+        // 距離に応じた自然な所要時間
+        const distRatio = Math.hypot(destX - sx, destY - sy) / (pageW * 2);
+        const duration = Math.max(0.28, Math.min(0.68, 0.24 + distRatio * 0.44));
+
+        flip = {
+          dir,
+          targetSpread: completing
+            ? currentSpread + (dir === "next" ? 1 : -1)
+            : currentSpread,
+          px: sx,
+          py: sy,
+          mode: "auto",
+          startX: sx,
+          startY: sy,
+          endX: destX,
+          endY: destY,
+          arcLift: completing ? Math.min(92, pageH * 0.19) * Math.max(0.35, distRatio) : 18,
+          progress: 0,
+          duration,
+          completing,
+        };
+
+        updateUI();
+        startLoop();
+      }
+
+      function jumpToSpread(target) {
+        if (!apiSupported || target === currentSpread) return;
+        flipQueue = [];
+        const step = target > currentSpread ? 1 : -1;
+        const dir = step > 0 ? "next" : "prev";
+        for (let s = currentSpread; s !== target; s += step) {
+          flipQueue.push(dir);
+        }
+        if (!flip || flip.mode === "peek") {
+          const nextDir = flipQueue.shift();
+          if (nextDir) startAutoFlip(nextDir);
+        }
+      }
+
+      function updateSimulation(dt) {
+        if (!flip) return;
+
+        if (flip.mode === "peek") {
+          // コーナーにホバーしたときのふわっとした覗き見カール
+          const targetX = hoverCorner === flip.dir
+            ? (flip.dir === "next" ? pageW - 44 : -pageW + 44)
+            : (flip.dir === "next" ? pageW : -pageW);
+          const targetY = hoverCorner === flip.dir ? pageH - 28 : pageH;
+
+          const lerp = 1 - Math.exp(-dt * 14);
+          flip.px += (targetX - flip.px) * lerp;
+          flip.py += (targetY - flip.py) * lerp;
+
+          const cornerX = flip.dir === "next" ? pageW : -pageW;
+          if (!hoverCorner && Math.hypot(flip.px - cornerX, flip.py - pageH) < 0.6) {
+            flip = null;
+            syncPageInteractivity();
+          }
+        } else if (flip.mode === "auto") {
+          flip.progress = Math.min(1, flip.progress + dt / flip.duration);
+          const t = easeInOutCubic(flip.progress);
+
+          // 美しい放物線アーチを描きながら角が反対側へ渡る
+          const rawX = flip.startX + (flip.endX - flip.startX) * t;
+          const rawY =
+            flip.startY +
+            (flip.endY - flip.startY) * t -
+            Math.sin(t * Math.PI) * flip.arcLift;
+
+          const clamped = constrainCorner(rawX, rawY, pageW, pageH);
+          flip.px = clamped.x;
+          flip.py = clamped.y;
+
+          if (flip.progress >= 1) {
+            if (flip.completing) {
+              currentSpread = flip.targetSpread;
+            }
+            flip = null;
+            updateUI();
+
+            // 連続ジャンプが残っていれば次の1枚をめくる
+            if (flipQueue.length > 0) {
+              const nextDir = flipQueue.shift();
+              startAutoFlip(nextDir);
+            }
+          }
+        }
+      }
+
+      function startLoop() {
+        if (rafId) return;
+        lastFrameTime = performance.now();
+        const tick = (now) => {
+          const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+          lastFrameTime = now;
+          updateSimulation(dt);
+          if (apiSupported) {
+            canvas.requestPaint();
+          }
+          if (flip && (flip.mode === "auto" || flip.mode === "peek")) {
+            rafId = requestAnimationFrame(tick);
+          } else {
+            rafId = 0;
+          }
+        };
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // ========================================
+      // 6. Canvas 描画（装丁・紙束・折り目カール・影）
+      // ========================================
+      function tracePoly(poly, dpr) {
+        ctx.beginPath();
+        for (let i = 0; i < poly.length; i++) {
+          const x = poly[i].x * dpr;
+          const y = poly[i].y * dpr;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+
+      // ハードカバー装丁と左右のページ束を描画（座標系は背表紙上端 (0,0) 基準）
+      function drawBookCoverAndStack(dpr) {
+        const padX = 18;
+        const padY = 12;
+        const coverW = (pageW + padX) * 2;
+        const coverH = pageH + padY * 2;
+
+        // 机に落ちる本のドロップシャドウ
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.62)";
+        ctx.shadowBlur = 42 * dpr;
+        ctx.shadowOffsetY = 20 * dpr;
+
+        // ハードカバーのレザー表紙
+        const coverGrad = ctx.createLinearGradient(
+          -(pageW + padX) * dpr,
+          0,
+          (pageW + padX) * dpr,
+          0
+        );
+        coverGrad.addColorStop(0, "#241914");
+        coverGrad.addColorStop(0.46, "#37261d");
+        coverGrad.addColorStop(0.5, "#19110d");
+        coverGrad.addColorStop(0.54, "#37261d");
+        coverGrad.addColorStop(1, "#241914");
+
+        ctx.fillStyle = coverGrad;
+        ctx.beginPath();
+        ctx.roundRect(
+          -(pageW + padX) * dpr,
+          -padY * dpr,
+          coverW * dpr,
+          coverH * dpr,
+          10 * dpr
+        );
+        ctx.fill();
+        ctx.restore();
+
+        // 表紙の金箔ライン装飾
+        ctx.save();
+        ctx.strokeStyle = "rgba(212, 180, 131, 0.38)";
+        ctx.lineWidth = 1.2 * dpr;
+        ctx.beginPath();
+        ctx.roundRect(
+          -(pageW + padX - 5) * dpr,
+          -(padY - 5) * dpr,
+          (coverW - 10) * dpr,
+          (coverH - 10) * dpr,
+          6 * dpr
+        );
+        ctx.stroke();
+        ctx.restore();
+
+        // 左右の紙の厚み（現在の見開き位置に応じて左右の層厚を変化させる）
+        const leftThickness = 3 + currentSpread * 2.5;
+        const rightThickness = 3 + (TOTAL_SPREADS - 1 - currentSpread) * 2.5;
+
+        // 左の紙束
+        ctx.save();
+        ctx.fillStyle = "#ded3be";
+        ctx.fillRect(
+          -(pageW + leftThickness) * dpr,
+          2 * dpr,
+          leftThickness * dpr,
+          (pageH - 4) * dpr
+        );
+        ctx.strokeStyle = "rgba(110, 88, 62, 0.35)";
+        ctx.lineWidth = 0.8 * dpr;
+        for (let x = 2; x < leftThickness; x += 2.2) {
+          ctx.beginPath();
+          ctx.moveTo(-(pageW + x) * dpr, 2 * dpr);
+          ctx.lineTo(-(pageW + x) * dpr, (pageH - 2) * dpr);
+          ctx.stroke();
+        }
+
+        // 右の紙束
+        ctx.fillStyle = "#ded3be";
+        ctx.fillRect(
+          pageW * dpr,
+          2 * dpr,
+          rightThickness * dpr,
+          (pageH - 4) * dpr
+        );
+        for (let x = 2; x < rightThickness; x += 2.2) {
+          ctx.beginPath();
+          ctx.moveTo((pageW + x) * dpr, 2 * dpr);
+          ctx.lineTo((pageW + x) * dpr, (pageH - 2) * dpr);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 背表紙（ノド）の中央シャドウ
+      function drawSpineCrease(dpr) {
+        const creaseW = 34;
+        const grad = ctx.createLinearGradient(-creaseW * dpr, 0, creaseW * dpr, 0);
+        grad.addColorStop(0, "rgba(25, 18, 12, 0)");
+        grad.addColorStop(0.38, "rgba(25, 18, 12, 0.14)");
+        grad.addColorStop(0.5, "rgba(15, 10, 6, 0.36)");
+        grad.addColorStop(0.62, "rgba(25, 18, 12, 0.14)");
+        grad.addColorStop(1, "rgba(25, 18, 12, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(-creaseW * dpr, 0, creaseW * 2 * dpr, pageH * dpr);
+      }
+
+      // ページカール（めくり中）の描画
+      function drawPageCurl(dpr) {
+        const dir = flip.dir;
+        const isNext = dir === "next";
+        const cx = isNext ? pageW : -pageW;
+        const cy = pageH;
+        const px = flip.px;
+        const py = flip.py;
+
+        const vx = cx - px;
+        const vy = cy - py;
+        const dist = Math.hypot(vx, vy);
+
+        // 折り目が形成されないほど微小な移動なら通常描画へフォールバック
+        if (dist < 0.8) {
+          const leftEl = pages[currentSpread * 2];
+          const rightEl = pages[currentSpread * 2 + 1];
+          ctx.drawElementImage(leftEl, -pageW * dpr, 0);
+          ctx.drawElementImage(rightEl, 0, 0);
+          drawSpineCrease(dpr);
+          return;
+        }
+
+        // 折り目ライン L：中点 M = (C + P)/2、単位法線 n = (C - P) / |C - P|（C 側が正）
+        const mx = (cx + px) * 0.5;
+        const my = (cy + py) * 0.5;
+        const nx = vx / dist;
+        const ny = vy / dist;
+        const alpha = Math.atan2(ny, nx);
+
+        // 各レイヤーに対応する 4 枚の HTML ページ要素
+        const curLeftEl = pages[currentSpread * 2];
+        const curRightEl = pages[currentSpread * 2 + 1];
+        const underRightEl = isNext ? pages[(currentSpread + 1) * 2 + 1] : null;
+        const underLeftEl = !isNext ? pages[(currentSpread - 1) * 2] : null;
+        const backPageEl = isNext
+          ? pages[(currentSpread + 1) * 2]
+          : pages[(currentSpread - 1) * 2 + 1];
+
+        // 元のめくり対象ページ矩形（C 側のページ）
+        const activeRect = isNext
+          ? [
+              { x: 0, y: 0 },
+              { x: pageW, y: 0 },
+              { x: pageW, y: pageH },
+              { x: 0, y: pageH },
+            ]
+          : [
+              { x: -pageW, y: 0 },
+              { x: 0, y: 0 },
+              { x: 0, y: pageH },
+              { x: -pageW, y: pageH },
+            ];
+
+        // 折り目で2分割：残る表面 (keepNegative = true) と めくられた領域 (keepNegative = false)
+        const remainPoly = clipPolygonHalfPlane(activeRect, mx, my, nx, ny, true);
+        const peeledPoly = clipPolygonHalfPlane(activeRect, mx, my, nx, ny, false);
+        const backPoly = peeledPoly.map((pt) => reflectPoint(pt, mx, my, nx, ny));
+
+        // 1. 下敷きになる見開き（静止している側 + 下から現れる次のページ）
+        if (isNext) {
+          ctx.drawElementImage(curLeftEl, -pageW * dpr, 0);
+          if (underRightEl) {
+            ctx.drawElementImage(underRightEl, 0, 0);
+          }
+        } else {
+          if (underLeftEl) {
+            ctx.drawElementImage(underLeftEl, -pageW * dpr, 0);
+          }
+          ctx.drawElementImage(curRightEl, 0, 0);
+        }
+
+        // 2. 下から露出したページに落ちる折り目の影（めくり量に応じて濃さ調整）
+        const shadowStrength = Math.min(1, dist / (pageW * 0.45));
+        const underShadowW = Math.min(64, 18 + dist * 0.14);
+        if (peeledPoly.length >= 3) {
+          ctx.save();
+          tracePoly(peeledPoly, dpr);
+          ctx.clip();
+          const ug = ctx.createLinearGradient(
+            mx * dpr,
+            my * dpr,
+            (mx + nx * underShadowW) * dpr,
+            (my + ny * underShadowW) * dpr
+          );
+          ug.addColorStop(0, `rgba(12, 9, 6, ${0.42 * shadowStrength})`);
+          ug.addColorStop(0.45, `rgba(12, 9, 6, ${0.14 * shadowStrength})`);
+          ug.addColorStop(1, "rgba(12, 9, 6, 0)");
+          ctx.fillStyle = ug;
+          ctx.fillRect(-pageW * dpr, 0, pageW * 2 * dpr, pageH * dpr);
+          ctx.restore();
+        }
+
+        // 3. めくり途中の「表面（まだ折られていない側）」を描画
+        if (remainPoly.length >= 3) {
+          ctx.save();
+          tracePoly(remainPoly, dpr);
+          ctx.clip();
+          if (isNext) {
+            ctx.drawElementImage(curRightEl, 0, 0);
+          } else {
+            ctx.drawElementImage(curLeftEl, -pageW * dpr, 0);
+          }
+          ctx.restore();
+        }
+
+        // 4. 背表紙の中央シャドウ（めくれた紙の下側）
+        drawSpineCrease(dpr);
+
+        // 5. めくり返された紙の裏面が「反対側のページ」に落とすドロップシャドウ
+        if (backPoly.length >= 3) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-pageW * dpr, 0, pageW * 2 * dpr, pageH * dpr);
+          ctx.clip();
+
+          const castW = Math.min(54, 14 + dist * 0.12);
+          ctx.save();
+          ctx.shadowColor = `rgba(8, 6, 4, ${0.36 * shadowStrength})`;
+          ctx.shadowBlur = castW * 0.65 * dpr;
+          ctx.shadowOffsetX = -nx * 6 * dpr;
+          ctx.shadowOffsetY = 8 * dpr;
+          tracePoly(backPoly, dpr);
+          ctx.fillStyle = "rgba(30, 24, 18, 0.9)";
+          ctx.fill();
+          ctx.restore();
+          ctx.restore();
+        }
+
+        // 6. めくり返された「裏面ページ（次の左ページ／前の右ページ）」を正像回転で描画！
+        if (backPoly.length >= 3 && backPageEl) {
+          ctx.save();
+          tracePoly(backPoly, dpr);
+          ctx.clip();
+
+          // 折り目鏡像 × 裏面水平反転 = 角度 2α の純粋な 2D 回転！
+          ctx.save();
+          ctx.translate(px * dpr, py * dpr);
+          ctx.rotate(2 * alpha);
+          if (isNext) {
+            ctx.drawElementImage(backPageEl, 0, -pageH * dpr);
+          } else {
+            ctx.drawElementImage(backPageEl, -pageW * dpr, -pageH * dpr);
+          }
+          ctx.restore();
+
+          // 紙のカール（丸み）を表現する立体ハイライト＆シェーディング
+          const curlBand = Math.min(76, Math.max(24, dist * 0.24));
+          const curlGrad = ctx.createLinearGradient(
+            mx * dpr,
+            my * dpr,
+            (mx - nx * curlBand) * dpr,
+            (my - ny * curlBand) * dpr
+          );
+          curlGrad.addColorStop(0, `rgba(22, 16, 10, ${0.28 * shadowStrength})`);
+          curlGrad.addColorStop(0.18, `rgba(255, 252, 244, ${0.46 * shadowStrength})`);
+          curlGrad.addColorStop(0.55, `rgba(255, 252, 244, ${0.1 * shadowStrength})`);
+          curlGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+          ctx.fillStyle = curlGrad;
+          ctx.fillRect(
+            (-pageW - 120) * dpr,
+            -120 * dpr,
+            (pageW * 2 + 240) * dpr,
+            (pageH + 240) * dpr
+          );
+
+          // 紙の縁（エッジ）をうっすら強調して厚みを出す
+          tracePoly(backPoly, dpr);
+          ctx.strokeStyle = "rgba(120, 92, 60, 0.35)";
+          ctx.lineWidth = 1.2 * dpr;
+          ctx.stroke();
+
+          ctx.restore();
+        }
+      }
+
+      function renderBook() {
+        ctx.reset();
+        const dpr = window.devicePixelRatio || 1;
+        syncMetrics();
+
+        // 原点を背表紙中央上端 (spineX, bookTop) へ移動
+        ctx.save();
+        ctx.translate(spineX * dpr, bookTop * dpr);
+
+        drawBookCoverAndStack(dpr);
+
+        if (!flip) {
+          // 静止状態：現在の見開き 2 ページをそのまま描画
+          // → HTML-in-Canvas が描画座標に合わせてDOMの操作位置を完全同期！
+          const leftEl = pages[currentSpread * 2];
+          const rightEl = pages[currentSpread * 2 + 1];
+          ctx.drawElementImage(leftEl, -pageW * dpr, 0);
+          ctx.drawElementImage(rightEl, 0, 0);
+          drawSpineCrease(dpr);
+        } else {
+          drawPageCurl(dpr);
+        }
+
+        ctx.restore();
+      }
+
+      // ========================================
+      // 7. ポインター操作（ドラッグめくり & ホバー覗き見）
+      // ========================================
+      function clientToBookCoords(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: clientX - rect.left - spineX,
+          y: clientY - rect.top - bookTop,
+        };
+      }
+
+      function detectCornerZone(bx, by) {
+        const zoneW = 92;
+        const zoneH = 105;
+        if (
+          currentSpread < TOTAL_SPREADS - 1 &&
+          bx >= pageW - zoneW &&
+          bx <= pageW + 24 &&
+          by >= pageH - zoneH &&
+          by <= pageH + 24
+        ) {
+          return "next";
+        }
+        if (
+          currentSpread > 0 &&
+          bx >= -pageW - 24 &&
+          bx <= -pageW + zoneW &&
+          by >= pageH - zoneH &&
+          by <= pageH + 24
+        ) {
+          return "prev";
+        }
+        return null;
+      }
+
+      function isInteractiveTarget(target) {
+        return (
+          target instanceof Element &&
+          Boolean(target.closest("input, textarea, button, label, a, select"))
+        );
+      }
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!apiSupported) return;
+        syncMetrics();
+        const { x, y } = clientToBookCoords(e.clientX, e.clientY);
+
+        if (isDragging && flip && flip.mode === "drag" && e.pointerId === dragPointerId) {
+          if (Math.hypot(e.clientX - dragStartClientX, e.clientY - dragStartClientY) > 6) {
+            dragMoved = true;
+          }
+          const clamped = constrainCorner(x, y, pageW, pageH);
+          flip.px = clamped.x;
+          flip.py = clamped.y;
+          canvas.requestPaint();
+          return;
+        }
+
+        // 自動めくり中はホバー無視
+        if (flip && flip.mode === "auto") return;
+
+        const zone = isInteractiveTarget(e.target) ? null : detectCornerZone(x, y);
+        hoverCorner = zone;
+        canvas.style.cursor = zone ? "grab" : "";
+
+        if (zone && (!flip || flip.mode === "peek")) {
+          if (!flip || flip.dir !== zone) {
+            const cx = zone === "next" ? pageW : -pageW;
+            flip = {
+              dir: zone,
+              targetSpread: currentSpread + (zone === "next" ? 1 : -1),
+              px: cx,
+              py: pageH,
+              mode: "peek",
+            };
+          }
+          startLoop();
+        } else if (!zone && flip && flip.mode === "peek") {
+          startLoop();
+        }
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        if (!isDragging) {
+          hoverCorner = null;
+          canvas.style.cursor = "";
+          if (flip && flip.mode === "peek") {
+            startLoop();
+          }
+        }
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!apiSupported || e.button !== 0) return;
+        if (isInteractiveTarget(e.target)) return;
+        if (flip && flip.mode === "auto") return;
+
+        syncMetrics();
+        const { x, y } = clientToBookCoords(e.clientX, e.clientY);
+
+        // 本の外側端エリア（右半分外側35% または 左半分外側35%）からドラッグ開始可能
+        let dir = detectCornerZone(x, y);
+        if (!dir && y >= 0 && y <= pageH) {
+          if (x > pageW * 0.62 && x <= pageW + 20 && currentSpread < TOTAL_SPREADS - 1) {
+            dir = "next";
+          } else if (x < -pageW * 0.62 && x >= -pageW - 20 && currentSpread > 0) {
+            dir = "prev";
+          }
+        }
+        if (!dir) return;
+
+        isDragging = true;
+        dragPointerId = e.pointerId;
+        dragStartClientX = e.clientX;
+        dragStartClientY = e.clientY;
+        dragMoved = false;
+        hoverCorner = null;
+        canvas.style.cursor = "grabbing";
+        canvas.setPointerCapture(e.pointerId);
+
+        const clamped = constrainCorner(x, y, pageW, pageH);
+        flip = {
+          dir,
+          targetSpread: currentSpread + (dir === "next" ? 1 : -1),
+          px: clamped.x,
+          py: clamped.y,
+          mode: "drag",
+        };
+        syncPageInteractivity();
+        canvas.requestPaint();
+      });
+
+      function finishDrag(e) {
+        if (!isDragging || e.pointerId !== dragPointerId) return;
+        isDragging = false;
+        dragPointerId = null;
+        canvas.style.cursor = "";
+        if (canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+
+        if (!flip || flip.mode !== "drag") return;
+
+        // クリック（ほとんど動かしていない）ならそのまま次/前ページへ自動でめくる
+        // ドラッグした場合は、背表紙（x = 0）より反対側へ越えていれば完了、手前なら戻す
+        let shouldComplete;
+        if (!dragMoved) {
+          shouldComplete = true;
+        } else {
+          shouldComplete = flip.dir === "next" ? flip.px < pageW * 0.12 : flip.px > -pageW * 0.12;
+        }
+
+        startAutoFlip(flip.dir, flip.px, flip.py, shouldComplete);
+      }
+
+      canvas.addEventListener("pointerup", finishDrag);
+      canvas.addEventListener("pointercancel", finishDrag);
+
+      // ========================================
+      // 8. ボタン・キーボード操作 & 初期化
+      // ========================================
+      prevBtn.addEventListener("click", () => {
+        if (!flip || flip.mode === "peek") {
+          startAutoFlip("prev");
+        }
+      });
+
+      nextBtn.addEventListener("click", () => {
+        if (!flip || flip.mode === "peek") {
+          startAutoFlip("next");
+        }
+      });
+
+      returnCoverBtn.addEventListener("click", () => {
+        jumpToSpread(0);
+      });
+
+      spreadDots.forEach((dot) => {
+        dot.addEventListener("click", () => {
+          jumpToSpread(Number(dot.dataset.spread));
+        });
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+          return;
+        }
+        if (e.key === "ArrowRight") {
+          if (!flip || flip.mode === "peek") startAutoFlip("next");
+        } else if (e.key === "ArrowLeft") {
+          if (!flip || flip.mode === "peek") startAutoFlip("prev");
+        }
+      });
+
+      if (apiSupported) {
+        canvas.addEventListener("paint", renderBook);
+
+        const resizeObserver = new ResizeObserver(([entry]) => {
+          const dpc = entry.devicePixelContentBoxSize?.[0];
+          const dpr = window.devicePixelRatio || 1;
+          canvas.width = dpc
+            ? dpc.inlineSize
+            : Math.round(entry.contentRect.width * dpr);
+          canvas.height = dpc
+            ? dpc.blockSize
+            : Math.round(entry.contentRect.height * dpr);
+          syncMetrics();
+          canvas.requestPaint();
+        });
+
+        try {
+          resizeObserver.observe(canvas, { box: "device-pixel-content-box" });
+        } catch {
+          resizeObserver.observe(canvas);
+        }
+
+        updateUI();
+        canvas.requestPaint();
+      } else {
+        updateUI();
+      }
+    })();
+  </script>
+</body>
+</html>
