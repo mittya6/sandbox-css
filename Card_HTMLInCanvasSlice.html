@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTML-in-Canvas — Card Slice Animation</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-base: #090d16;
+      --bg-surface: #111827;
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-indigo: #818cf8;
+      --accent-rose: #fb7185;
+      --accent-emerald: #34d399;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px 16px;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(251, 113, 133, 0.12), transparent 45%),
+        var(--bg-base);
+      color: var(--text-main);
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif;
+    }
+
+    .app {
+      width: min(100%, 860px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ========================================
+       ヘッダー・API対応ステータス
+       ======================================== */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    .title-group h1 {
+      font-size: clamp(1.25rem, 2.5vw, 1.6rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-group p {
+      margin-top: 4px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: rgba(15, 23, 42, 0.8);
+      color: var(--text-muted);
+    }
+
+    .status-pill::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .status-pill.is-supported {
+      color: #a7f3d0;
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(6, 78, 59, 0.35);
+    }
+
+    .status-pill.is-supported::before {
+      background: var(--accent-emerald);
+      box-shadow: 0 0 10px var(--accent-emerald);
+    }
+
+    .status-pill.is-unsupported {
+      color: #fecdd3;
+      border-color: rgba(251, 113, 133, 0.4);
+      background: rgba(136, 19, 55, 0.35);
+    }
+
+    .status-pill.is-unsupported::before {
+      background: var(--accent-rose);
+    }
+
+    .api-notice {
+      display: none;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      background: rgba(136, 19, 55, 0.25);
+      color: #ffe4e6;
+      font-size: 0.86rem;
+      line-height: 1.65;
+    }
+
+    .api-notice.is-visible {
+      display: block;
+    }
+
+    .api-notice code {
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.35);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.82em;
+    }
+
+    /* ========================================
+       Canvas ステージ
+       ======================================== */
+    .stage-shell {
+      position: relative;
+      border-radius: 22px;
+      border: 1px solid var(--border-subtle);
+      background:
+        radial-gradient(circle at 50% 42%, rgba(30, 41, 59, 0.72), rgba(9, 13, 22, 0.94)),
+        var(--bg-surface);
+      background-image:
+        radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.08), transparent 60%);
+      background-size: 24px 24px, 100% 100%;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    #stage-canvas {
+      display: block;
+      width: 100%;
+      height: 540px;
+      touch-action: manipulation;
+    }
+
+    .stage-hud {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      font-size: 0.75rem;
+      color: rgba(148, 163, 184, 0.85);
+    }
+
+    .hud-tag {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      backdrop-filter: blur(6px);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    /* ========================================
+       HTML-in-Canvas 内に描画される「生きたカード」
+       <canvas content="drawable"> の子要素 (drawable)
+       ======================================== */
+    .live-card {
+      width: 390px;
+      padding: 24px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #1e293b 0%, #0f172a 58%, #17122b 100%);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #f8fafc;
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .live-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.26), transparent 44%),
+        radial-gradient(circle at 12% 90%, rgba(244, 63, 94, 0.22), transparent 48%);
+      pointer-events: none;
+    }
+
+    .live-card > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+    }
+
+    .card-clock {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card-title {
+      font-size: 1.32rem;
+      font-weight: 800;
+      line-height: 1.45;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+
+    .card-title ruby rt {
+      font-size: 0.52em;
+      font-weight: 600;
+      color: #7dd3fc;
+      letter-spacing: 0.06em;
+    }
+
+    .card-desc {
+      font-size: 0.84rem;
+      line-height: 1.65;
+      color: #cbd5e1;
+    }
+
+    .card-input-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .card-input-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #94a3b8;
+      letter-spacing: 0.04em;
+    }
+
+    .card-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      background: rgba(2, 6, 23, 0.58);
+      color: #f8fafc;
+      font: inherit;
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .card-input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .like-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(30, 41, 59, 0.75);
+      color: #e2e8f0;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .like-btn:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: rgba(251, 113, 133, 0.55);
+    }
+
+    .like-btn:active {
+      transform: scale(0.96);
+    }
+
+    .like-heart {
+      color: #fb7185;
+    }
+
+    .card-slice-btn {
+      flex: 1;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f43f5e 0%, #e11d48 55%, #be123c 100%);
+      color: #ffffff;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(244, 63, 94, 0.35);
+      transition: filter 0.15s, transform 0.1s;
+    }
+
+    .card-slice-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .card-slice-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ========================================
+       コントロールパネル（Canvas下部）
+       ======================================== */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(10px);
+    }
+
+    .mode-group {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      gap: 4px;
+    }
+
+    .mode-btn {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s, color 0.18s;
+    }
+
+    .mode-btn:hover {
+      color: var(--text-main);
+    }
+
+    .mode-btn.is-active {
+      background: rgba(56, 189, 248, 0.18);
+      color: #bae6fd;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s, filter 0.18s, background 0.18s, opacity 0.18s;
+    }
+
+    .btn-primary {
+      border: none;
+      background: linear-gradient(135deg, #f43f5e, #ec4899);
+      color: #fff;
+      box-shadow: 0 8px 22px rgba(244, 63, 94, 0.32);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(30, 41, 59, 0.85);
+      color: #f1f5f9;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(51, 65, 85, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled,
+    .btn-secondary:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    .hint code {
+      color: #bae6fd;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.88em;
+    }
+
+    @media (max-width: 640px) {
+      #stage-canvas {
+        height: 480px;
+      }
+
+      .live-card {
+        width: 310px;
+        padding: 18px;
+      }
+
+      .controls {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .mode-group {
+        justify-content: center;
+      }
+
+      .action-group {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="title-group">
+        <h1>HTML-in-Canvas Card Slice</h1>
+        <p>生きた HTML カードを Canvas 上でリアルタイムに切り刻むアニメーション</p>
+      </div>
+      <div id="api-status" class="status-pill">API 確認中…</div>
+    </header>
+
+    <aside id="api-notice" class="api-notice" role="alert">
+      <strong>このブラウザーは HTML-in-Canvas API に未対応です。</strong><br>
+      <code>&lt;canvas content="drawable"&gt;</code>・<code>canvas.requestPaint()</code>・<code>ctx.drawElementImage()</code>
+      に対応した <strong>Chrome 157 以降</strong> などの対応ブラウザーでお試しください。
+    </aside>
+
+    <section class="stage-shell" aria-label="HTML-in-Canvas ステージ">
+      <div class="stage-hud" aria-hidden="true">
+        <span class="hud-tag">&lt;canvas content="drawable"&gt;</span>
+        <span id="shard-counter" class="hud-tag">SHARDS: 1</span>
+      </div>
+
+      <!--
+        HTML-in-Canvas 本体:
+        content="drawable" を付与した <canvas> の中に drawable 属性付き HTML 要素を配置。
+        ctx.drawElementImage() で描画することで、CSSレイアウト・ルビ・入力欄・ボタン操作を
+        そのまま Canvas 上で生きたまま表示し、破片へクリッピングして切り刻めます。
+      -->
+      <canvas
+        id="stage-canvas"
+        content="drawable"
+        aria-label="切り刻みアニメーション対応のHTMLカード"
+      >
+        <article id="live-card" class="live-card" drawable>
+          <div class="card-top">
+            <span class="live-badge">
+              <span class="live-dot"></span>
+              LIVE DOM IN CANVAS
+            </span>
+            <time id="card-clock" class="card-clock">--:--:--</time>
+          </div>
+
+          <h2 class="card-title">
+            <ruby>斬撃<rp>(</rp><rt>ざんげき</rt><rp>)</rp></ruby>で<ruby>刻<rp>(</rp><rt>きざ</rt><rp>)</rp></ruby>まれる
+            生きたHTMLカード
+          </h2>
+
+          <p class="card-desc">
+            このカードは Canvas 内に描画された本物の HTML です。文字を編集したりボタンを押した状態のまま、バラバラに切り刻めます。
+          </p>
+
+          <div class="card-input-wrap">
+            <label class="card-input-label" for="card-memo">メッセージ（編集した内容ごと切れます）</label>
+            <input
+              id="card-memo"
+              class="card-input"
+              type="text"
+              value="HTML-in-Canvas 最高！"
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="card-actions">
+            <button id="like-btn" class="like-btn" type="button">
+              <span class="like-heart">♥</span>
+              <span id="like-count">12</span>
+            </button>
+            <button id="card-slice-btn" class="card-slice-btn" type="button">
+              ⚔️ このカードを切り刻む
+            </button>
+          </div>
+        </article>
+      </canvas>
+    </section>
+
+    <section class="controls" aria-label="アニメーション操作">
+      <div class="mode-group" role="radiogroup" aria-label="切り刻みモード">
+        <button class="mode-btn is-active" type="button" data-mode="slash" aria-pressed="true">⚔️ 居合斬り</button>
+        <button class="mode-btn" type="button" data-mode="shred" aria-pressed="false">📄 シュレッダー</button>
+        <button class="mode-btn" type="button" data-mode="shatter" aria-pressed="false">💎 粉砕</button>
+      </div>
+
+      <div class="action-group">
+        <button id="slice-btn" class="btn-primary" type="button">⚔️ カードを切り刻む</button>
+        <button id="restore-btn" class="btn-secondary" type="button" disabled>✨ カードを復元</button>
+      </div>
+    </section>
+
+    <p class="hint">
+      ヒント：切り刻む前にカード内のテキストを書き換えたり <code>♥</code> を押してみてください。落下中も破片の上で時計が進み続けます。
+    </p>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("stage-canvas");
+      const card = document.getElementById("live-card");
+      const clockEl = document.getElementById("card-clock");
+      const likeBtn = document.getElementById("like-btn");
+      const likeCountEl = document.getElementById("like-count");
+      const cardSliceBtn = document.getElementById("card-slice-btn");
+      const sliceBtn = document.getElementById("slice-btn");
+      const restoreBtn = document.getElementById("restore-btn");
+      const statusEl = document.getElementById("api-status");
+      const noticeEl = document.getElementById("api-notice");
+      const shardCounterEl = document.getElementById("shard-counter");
+      const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
+
+      const ctx = canvas.getContext("2d");
+
+      // ========================================
+      // 1. HTML-in-Canvas API 対応チェック
+      // ========================================
+      function isHtmlInCanvasAvailable() {
+        const probe = document.createElement("canvas");
+        probe.setAttribute("content", "drawable");
+        const probeCtx = probe.getContext("2d");
+        return (
+          probe.content === "drawable" &&
+          typeof probe.requestPaint === "function" &&
+          typeof probeCtx?.drawElementImage === "function"
+        );
+      }
+
+      const apiSupported = isHtmlInCanvasAvailable();
+      statusEl.textContent = apiSupported
+        ? "HTML-in-Canvas: 利用可能"
+        : "HTML-in-Canvas: 未対応ブラウザー";
+      statusEl.classList.add(apiSupported ? "is-supported" : "is-unsupported");
+      if (!apiSupported) {
+        noticeEl.classList.add("is-visible");
+        sliceBtn.disabled = true;
+      }
+
+      // ========================================
+      // 2. カード内のライブ要素（時計・いいね）
+      // ========================================
+      let likeCount = 12;
+      likeBtn.addEventListener("click", () => {
+        likeCount += 1;
+        likeCountEl.textContent = String(likeCount);
+      });
+
+      function updateClock() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        const ds = Math.floor(now.getMilliseconds() / 100);
+        clockEl.textContent = `${hh}:${mm}:${ss}.${ds}`;
+      }
+      updateClock();
+      setInterval(updateClock, 100);
+
+      // ========================================
+      // 3. ジオメトリ・ポリゴン切断ユーティリティ
+      // ========================================
+      const EPS = 1e-4;
+
+      function polygonAreaAndCentroid(poly) {
+        let area2 = 0;
+        let cx = 0;
+        let cy = 0;
+        const n = poly.length;
+        for (let i = 0; i < n; i++) {
+          const p0 = poly[i];
+          const p1 = poly[(i + 1) % n];
+          const cross = p0.x * p1.y - p1.x * p0.y;
+          area2 += cross;
+          cx += (p0.x + p1.x) * cross;
+          cy += (p0.y + p1.y) * cross;
+        }
+        const area = Math.abs(area2) * 0.5;
+        if (Math.abs(area2) < 1e-6) {
+          let sx = 0;
+          let sy = 0;
+          for (const p of poly) {
+            sx += p.x;
+            sy += p.y;
+          }
+          return { area: 0, cx: sx / n, cy: sy / n };
+        }
+        return { area, cx: cx / (3 * area2), cy: cy / (3 * area2) };
+      }
+
+      function dedupePoly(poly) {
+        const out = [];
+        for (const pt of poly) {
+          const prev = out[out.length - 1];
+          if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) > 0.35) {
+            out.push(pt);
+          }
+        }
+        if (out.length > 2) {
+          const first = out[0];
+          const last = out[out.length - 1];
+          if (Math.hypot(first.x - last.x, first.y - last.y) <= 0.35) {
+            out.pop();
+          }
+        }
+        return out;
+      }
+
+      // 直線 (ax, ay) -> (bx, by) で凸多角形を2分割
+      function splitPolygonByLine(poly, ax, ay, bx, by) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const side = (p) => dx * (p.y - ay) - dy * (p.x - ax);
+
+        const left = [];
+        const right = [];
+        const n = poly.length;
+
+        for (let i = 0; i < n; i++) {
+          const p1 = poly[i];
+          const p2 = poly[(i + 1) % n];
+          const s1 = side(p1);
+          const s2 = side(p2);
+
+          if (s1 >= -EPS) left.push(p1);
+          if (s1 <= EPS) right.push(p1);
+
+          if ((s1 > EPS && s2 < -EPS) || (s1 < -EPS && s2 > EPS)) {
+            const t = s1 / (s1 - s2);
+            const hit = {
+              x: p1.x + (p2.x - p1.x) * t,
+              y: p1.y + (p2.y - p1.y) * t,
+            };
+            left.push(hit);
+            right.push(hit);
+          }
+        }
+
+        const cleanL = dedupePoly(left);
+        const cleanR = dedupePoly(right);
+        if (cleanL.length < 3 || cleanR.length < 3) return null;
+
+        const infoL = polygonAreaAndCentroid(cleanL);
+        const infoR = polygonAreaAndCentroid(cleanR);
+        if (infoL.area < 45 || infoR.area < 45) return null;
+
+        return [cleanL, cleanR];
+      }
+
+      // カード外周の辺かどうか（切断面だけを光らせるために判定）
+      function isOuterEdge(p1, p2, w, h) {
+        const tol = 1.2;
+        if (Math.abs(p1.x) < tol && Math.abs(p2.x) < tol) return true;
+        if (Math.abs(p1.x - w) < tol && Math.abs(p2.x - w) < tol) return true;
+        if (Math.abs(p1.y) < tol && Math.abs(p2.y) < tol) return true;
+        if (Math.abs(p1.y - h) < tol && Math.abs(p2.y - h) < tol) return true;
+        return false;
+      }
+
+      // ========================================
+      // 4. アニメーション状態管理
+      // ========================================
+      let mode = "slash"; // "slash" | "shred" | "shatter"
+      let state = "idle"; // "idle" | "slicing" | "pause" | "falling" | "shattered" | "restoring"
+      let shards = [];
+      let slashEffects = [];
+      let sparks = [];
+      let plannedCuts = [];
+      let cutIndex = 0;
+      let nextCutTime = 0;
+      let stateTimer = 0;
+      let restoreFlash = 0;
+      let screenShake = 0;
+      let lastFrameTime = 0;
+      let rafId = 0;
+
+      // ステージ論理サイズ（CSS px）とカード基準位置
+      let stageW = 820;
+      let stageH = 540;
+      let cardW = 390;
+      let cardH = 310;
+      let originX = 0;
+      let originY = 0;
+
+      function syncMetrics() {
+        const rect = canvas.getBoundingClientRect();
+        stageW = rect.width || 820;
+        stageH = rect.height || 540;
+        cardW = card.offsetWidth || 390;
+        cardH = card.offsetHeight || 310;
+        originX = Math.round((stageW - cardW) / 2);
+        originY = Math.round((stageH - cardH) / 2) - 10;
+      }
+
+      function createShard(poly, offsetX = 0, offsetY = 0) {
+        const { area, cx, cy } = polygonAreaAndCentroid(poly);
+        return {
+          poly,
+          area,
+          cx,
+          cy,
+          dx: offsetX,
+          dy: offsetY,
+          vx: 0,
+          vy: 0,
+          angle: 0,
+          vAngle: 0,
+          alpha: 1,
+          delay: 0,
+          swayPhase: Math.random() * Math.PI * 2,
+          swayFreq: 2.6 + Math.random() * 2.2,
+          swayAmp: 35 + Math.random() * 45,
+          // 復元用スナップショット
+          startDx: 0,
+          startDy: 0,
+          startAngle: 0,
+          startAlpha: 1,
+        };
+      }
+
+      function updateHud() {
+        const count = state === "idle" ? 1 : shards.length;
+        shardCounterEl.textContent = `SHARDS: ${count}`;
+      }
+
+      function updateButtons() {
+        if (!apiSupported) return;
+        const canSlice = state === "idle";
+        const canRestore = state === "falling" || state === "pause" || state === "shattered";
+        sliceBtn.disabled = !canSlice;
+        restoreBtn.disabled = !canRestore;
+        // アニメーション中は裏のDOMが誤操作されないように inert を設定
+        card.inert = state !== "idle";
+      }
+
+      // ========================================
+      // 5. 斬撃・切り刻みプラン生成
+      // ========================================
+      function buildSlashCuts(w, h) {
+        // バランスよく交差する 7 本の斬撃ラインを生成
+        const cuts = [];
+        const templates = [
+          // 右上から左下へ大きく一閃
+          { ax: w * 0.92, ay: -24, bx: w * 0.08, by: h + 24 },
+          // 左上から右下へクロス
+          { ax: w * 0.10, ay: -24, bx: w * 0.94, by: h + 24 },
+          // 横やや斜め上段
+          { ax: -24, ay: h * 0.34, bx: w + 24, by: h * 0.24 },
+          // 横やや斜め下段
+          { ax: w + 24, ay: h * 0.66, bx: -24, by: h * 0.78 },
+          // 急角度の縦寄り斬撃（左）
+          { ax: w * 0.36, ay: -24, bx: w * 0.26, by: h + 24 },
+          // 急角度の縦寄り斬撃（右）
+          { ax: w * 0.68, ay: h + 24, bx: w * 0.74, by: -24 },
+          // 仕上げの中央一閃
+          { ax: -24, ay: h * 0.56, bx: w + 24, by: h * 0.44 },
+        ];
+
+        for (const t of templates) {
+          const jitter = () => (Math.random() - 0.5) * 28;
+          cuts.push({
+            ax: t.ax + jitter(),
+            ay: t.ay + jitter(),
+            bx: t.bx + jitter(),
+            by: t.by + jitter(),
+          });
+        }
+        return cuts;
+      }
+
+      function spawnSparks(ax, ay, bx, by, count = 16) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const len = Math.hypot(dx, dy) || 1;
+        const tx = dx / len;
+        const ty = dy / len;
+
+        for (let i = 0; i < count; i++) {
+          const u = 0.1 + Math.random() * 0.8;
+          const x = originX + ax + dx * u;
+          const y = originY + ay + dy * u;
+          const spread = (Math.random() - 0.5) * 2.2;
+          const speed = 90 + Math.random() * 240;
+          sparks.push({
+            x,
+            y,
+            vx: (tx * 0.75 - ty * spread) * speed,
+            vy: (ty * 0.75 + tx * spread) * speed - 40,
+            life: 0,
+            maxLife: 0.26 + Math.random() * 0.26,
+            size: 1.5 + Math.random() * 2.5,
+            hue: Math.random() > 0.4 ? 195 : 345,
+          });
+        }
+      }
+
+      function applySingleCut(cut) {
+        const dx = cut.bx - cut.ax;
+        const dy = cut.by - cut.ay;
+        const len = Math.hypot(dx, dy) || 1;
+        const tx = dx / len;
+        const ty = dy / len;
+        // 法線ベクトル
+        const nx = -ty;
+        const ny = tx;
+
+        const nextShards = [];
+        for (const shard of shards) {
+          const split = splitPolygonByLine(shard.poly, cut.ax, cut.ay, cut.bx, cut.by);
+          if (!split) {
+            nextShards.push(shard);
+            continue;
+          }
+          const [polyA, polyB] = split;
+          const sA = createShard(polyA, shard.dx, shard.dy);
+          const sB = createShard(polyB, shard.dx, shard.dy);
+
+          // 居合斬り特有のわずかな「ズレ」を切断直後に与える
+          const gap = 1.9;
+          const slide = 2.6;
+          sA.dx += nx * gap + tx * slide;
+          sA.dy += ny * gap + ty * slide;
+          sB.dx -= nx * gap + tx * slide;
+          sB.dy -= ny * gap + ty * slide;
+
+          nextShards.push(sA, sB);
+        }
+
+        shards = nextShards;
+        slashEffects.push({
+          ax: originX + cut.ax,
+          ay: originY + cut.ay,
+          bx: originX + cut.bx,
+          by: originY + cut.by,
+          progress: 0,
+          alpha: 1,
+        });
+        spawnSparks(cut.ax, cut.ay, cut.bx, cut.by, 14);
+        screenShake = 4.5;
+        updateHud();
+      }
+
+      // シュレッダー：縦短冊状に分割
+      function buildShredShards(w, h) {
+        const strips = 14;
+        const sw = w / strips;
+        const list = [];
+        for (let i = 0; i < strips; i++) {
+          const x0 = i * sw;
+          const x1 = (i + 1) * sw;
+          const poly = [
+            { x: x0, y: 0 },
+            { x: x1, y: 0 },
+            { x: x1, y: h },
+            { x: x0, y: h },
+          ];
+          const s = createShard(poly);
+          // 端から順に時間差で落ちる
+          const distCenter = Math.abs(i - (strips - 1) / 2);
+          s.delay = distCenter * 0.035 + Math.random() * 0.04;
+          s.vx = (i - (strips - 1) / 2) * 14 + (Math.random() - 0.5) * 28;
+          s.vy = 20 + Math.random() * 50;
+          s.vAngle = (Math.random() - 0.5) * 1.6;
+          list.push(s);
+        }
+        return list;
+      }
+
+      // 粉砕：中心から放射状＋リング状に多角形クラック分割
+      function buildShatterShards(w, h) {
+        const cx = w * (0.45 + Math.random() * 0.1);
+        const cy = h * (0.45 + Math.random() * 0.1);
+
+        // まずは中心を通る直線で放射状に細分化 + ランダムな弦カットでガラス片化
+        let polys = [[
+          { x: 0, y: 0 },
+          { x: w, y: 0 },
+          { x: w, y: h },
+          { x: 0, y: h },
+        ]];
+
+        // 5本の中心通過カット
+        for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI + (Math.random() - 0.5) * 0.22;
+          const ax = cx - Math.cos(ang) * 400;
+          const ay = cy - Math.sin(ang) * 400;
+          const bx = cx + Math.cos(ang) * 400;
+          const by = cy + Math.sin(ang) * 400;
+          const next = [];
+          for (const p of polys) {
+            const res = splitPolygonByLine(p, ax, ay, bx, by);
+            if (res) next.push(res[0], res[1]);
+            else next.push(p);
+          }
+          polys = next;
+        }
+
+        // リング状（中心を取り囲む6本の接線カット）
+        const ringRadius = Math.min(w, h) * 0.31;
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2 + 0.2;
+          const px = cx + Math.cos(ang) * ringRadius;
+          const py = cy + Math.sin(ang) * ringRadius;
+          const tx = -Math.sin(ang);
+          const ty = Math.cos(ang);
+          const next = [];
+          for (const p of polys) {
+            const res = splitPolygonByLine(p, px - tx * 300, py - ty * 300, px + tx * 300, py + ty * 300);
+            if (res) next.push(res[0], res[1]);
+            else next.push(p);
+          }
+          polys = next;
+        }
+
+        const list = polys.map((poly) => {
+          const s = createShard(poly);
+          const rx = s.cx - cx;
+          const ry = s.cy - cy;
+          const dist = Math.hypot(rx, ry) || 1;
+          const burst = 170 + Math.random() * 210 + (180 / (dist * 0.02 + 1));
+          s.vx = (rx / dist) * burst + (Math.random() - 0.5) * 60;
+          s.vy = (ry / dist) * burst - 140 - Math.random() * 90;
+          s.vAngle = (Math.random() - 0.5) * 8.5;
+          return s;
+        });
+
+        // 衝撃火花
+        for (let i = 0; i < 36; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 120 + Math.random() * 340;
+          sparks.push({
+            x: originX + cx,
+            y: originY + cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 60,
+            life: 0,
+            maxLife: 0.35 + Math.random() * 0.35,
+            size: 1.6 + Math.random() * 2.8,
+            hue: Math.random() > 0.5 ? 195 : 340,
+          });
+        }
+
+        return list;
+      }
+
+      // ========================================
+      // 6. トリガー関数（切り刻み開始 & 復元）
+      // ========================================
+      function startSliceAnimation() {
+        if (!apiSupported || state !== "idle") return;
+        syncMetrics();
+
+        // 入力中ならフォーカスを外しておく
+        if (document.activeElement instanceof HTMLElement && card.contains(document.activeElement)) {
+          document.activeElement.blur();
+        }
+
+        slashEffects = [];
+        sparks = [];
+        restoreFlash = 0;
+
+        if (mode === "slash") {
+          shards = [createShard([
+            { x: 0, y: 0 },
+            { x: cardW, y: 0 },
+            { x: cardW, y: cardH },
+            { x: 0, y: cardH },
+          ])];
+          plannedCuts = buildSlashCuts(cardW, cardH);
+          cutIndex = 0;
+          nextCutTime = 0;
+          state = "slicing";
+        } else if (mode === "shred") {
+          shards = buildShredShards(cardW, cardH);
+          // 縦カットの視覚エフェクトを一斉に走らせる
+          const strips = 14;
+          const sw = cardW / strips;
+          for (let i = 1; i < strips; i++) {
+            slashEffects.push({
+              ax: originX + i * sw,
+              ay: originY - 12,
+              bx: originX + i * sw,
+              by: originY + cardH + 12,
+              progress: 0,
+              alpha: 0.85,
+            });
+          }
+          screenShake = 5;
+          state = "falling";
+          stateTimer = 0;
+        } else {
+          shards = buildShatterShards(cardW, cardH);
+          screenShake = 9;
+          state = "falling";
+          stateTimer = 0;
+        }
+
+        updateButtons();
+        updateHud();
+        startLoop();
+      }
+
+      function launchSlashShards() {
+        const midX = cardW * 0.5;
+        const midY = cardH * 0.5;
+        for (const s of shards) {
+          const rx = s.cx - midX;
+          const ry = s.cy - midY;
+          const dist = Math.hypot(rx, ry) || 1;
+          const push = 75 + Math.random() * 145;
+          s.vx = (rx / dist) * push + (Math.random() - 0.5) * 85;
+          s.vy = (ry / dist) * push * 0.55 - (110 + Math.random() * 140);
+          s.vAngle = (Math.random() - 0.5) * 6.5;
+          s.delay = Math.random() * 0.06;
+        }
+        screenShake = 6;
+      }
+
+      function startRestoreAnimation() {
+        if (!apiSupported || (state !== "falling" && state !== "pause" && state !== "shattered")) return;
+        for (const s of shards) {
+          s.startDx = s.dx;
+          s.startDy = s.dy;
+          s.startAngle = s.angle;
+          s.startAlpha = s.alpha;
+        }
+        state = "restoring";
+        stateTimer = 0;
+        updateButtons();
+        startLoop();
+      }
+
+      // ========================================
+      // 7. 物理更新ループ
+      // ========================================
+      function easeOutBack(t) {
+        const c1 = 1.35;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      function updateSimulation(dt) {
+        // 画面シェイク減衰
+        screenShake = Math.max(0, screenShake - dt * 26);
+
+        // 斬撃エフェクト更新
+        for (let i = slashEffects.length - 1; i >= 0; i--) {
+          const ef = slashEffects[i];
+          ef.progress = Math.min(1, ef.progress + dt * 9.5);
+          if (ef.progress >= 1) {
+            ef.alpha -= dt * 3.8;
+          }
+          if (ef.alpha <= 0) slashEffects.splice(i, 1);
+        }
+
+        // 火花パーティクル更新
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const p = sparks[i];
+          p.life += dt;
+          p.vy += 420 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.life >= p.maxLife) sparks.splice(i, 1);
+        }
+
+        if (state === "slicing") {
+          nextCutTime -= dt;
+          if (nextCutTime <= 0 && cutIndex < plannedCuts.length) {
+            applySingleCut(plannedCuts[cutIndex]);
+            cutIndex += 1;
+            nextCutTime = 0.072;
+          }
+          if (cutIndex >= plannedCuts.length && nextCutTime <= -0.02) {
+            state = "pause";
+            stateTimer = 0;
+            updateButtons();
+          }
+        } else if (state === "pause") {
+          // 居合斬り後の「一瞬の静寂・溜め」
+          stateTimer += dt;
+          if (stateTimer >= 0.24) {
+            launchSlashShards();
+            state = "falling";
+            stateTimer = 0;
+            updateButtons();
+          }
+        } else if (state === "falling") {
+          stateTimer += dt;
+          const gravity = mode === "shred" ? 680 : 1180;
+          const floorY = stageH + 140;
+
+          let anyVisible = false;
+          for (const s of shards) {
+            if (stateTimer < s.delay) {
+              anyVisible = true;
+              continue;
+            }
+            if (mode === "shred") {
+              // 短冊がヒラヒラ揺れながら落下
+              s.vy = Math.min(s.vy + gravity * dt, 520);
+              const sway = Math.sin(stateTimer * s.swayFreq + s.swayPhase) * s.swayAmp;
+              s.dx += (s.vx + sway) * dt;
+              s.dy += s.vy * dt;
+              s.angle += Math.cos(stateTimer * s.swayFreq + s.swayPhase) * 1.4 * dt;
+            } else {
+              s.vy += gravity * dt;
+              s.vx *= Math.pow(0.992, dt * 60);
+              s.dx += s.vx * dt;
+              s.dy += s.vy * dt;
+              s.angle += s.vAngle * dt;
+            }
+
+            // 画面下へ落ちきったら徐々にフェード
+            const worldY = originY + s.cy + s.dy;
+            if (worldY > stageH - 10) {
+              s.alpha = Math.max(0, 1 - (worldY - (stageH - 10)) / 140);
+            }
+            if (worldY > floorY) {
+              s.alpha = 0;
+            }
+            if (s.alpha > 0.01) {
+              anyVisible = true;
+            }
+          }
+
+          if (!anyVisible && slashEffects.length === 0 && sparks.length === 0) {
+            state = "shattered";
+            updateButtons();
+          }
+        } else if (state === "restoring") {
+          stateTimer += dt;
+          const duration = 0.68;
+          const t = Math.min(1, stateTimer / duration);
+          const eased = easeOutBack(t);
+
+          for (const s of shards) {
+            s.dx = s.startDx * (1 - eased);
+            s.dy = s.startDy * (1 - eased);
+            s.angle = s.startAngle * (1 - eased);
+            s.alpha = s.startAlpha + (1 - s.startAlpha) * Math.min(1, t * 1.8);
+          }
+
+          if (t >= 1) {
+            state = "idle";
+            shards = [];
+            restoreFlash = 1;
+            updateButtons();
+            updateHud();
+          }
+        }
+
+        if (restoreFlash > 0) {
+          restoreFlash = Math.max(0, restoreFlash - dt * 2.8);
+        }
+      }
+
+      function isLoopNeeded() {
+        return (
+          (state !== "idle" && state !== "shattered") ||
+          slashEffects.length > 0 ||
+          sparks.length > 0 ||
+          restoreFlash > 0
+        );
+      }
+
+      function startLoop() {
+        if (rafId) return;
+        lastFrameTime = performance.now();
+        const tick = (now) => {
+          const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+          lastFrameTime = now;
+          updateSimulation(dt);
+          if (apiSupported) {
+            canvas.requestPaint();
+          }
+          if (isLoopNeeded()) {
+            rafId = requestAnimationFrame(tick);
+          } else {
+            rafId = 0;
+          }
+        };
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // ========================================
+      // 8. HTML-in-Canvas paint イベント描画
+      // ========================================
+      function drawRoundedRectPath(c, x, y, w, h, r) {
+        c.beginPath();
+        c.roundRect(x, y, w, h, r);
+      }
+
+      function renderScene() {
+        ctx.reset();
+        const dpr = window.devicePixelRatio || 1;
+        syncMetrics();
+
+        // 画面シェイク適用
+        const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 2 * dpr : 0;
+        const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 2 * dpr : 0;
+        if (shakeX || shakeY) {
+          ctx.translate(shakeX, shakeY);
+        }
+
+        if (state === "idle") {
+          // 通常時：カードを1回だけそのまま描画
+          // → HTML-in-Canvas が描画座標に合わせてDOMのクリック・入力位置を自動同期！
+          ctx.save();
+          ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+          ctx.shadowBlur = 36 * dpr;
+          ctx.shadowOffsetY = 18 * dpr;
+          ctx.drawElementImage(card, originX * dpr, originY * dpr);
+          ctx.restore();
+
+          // 復元完了時の光フラッシュ
+          if (restoreFlash > 0) {
+            ctx.save();
+            drawRoundedRectPath(
+              ctx,
+              originX * dpr,
+              originY * dpr,
+              cardW * dpr,
+              cardH * dpr,
+              20 * dpr
+            );
+            ctx.strokeStyle = `rgba(125, 211, 252, ${restoreFlash * 0.9})`;
+            ctx.lineWidth = 3 * dpr;
+            ctx.shadowColor = "rgba(56, 189, 248, 0.9)";
+            ctx.shadowBlur = 24 * dpr;
+            ctx.stroke();
+            ctx.fillStyle = `rgba(186, 230, 253, ${restoreFlash * 0.18})`;
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (state === "shattered") {
+          // 切り刻まれて落ちきった後の待機表示
+          ctx.save();
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "rgba(148, 163, 184, 0.78)";
+          ctx.font = `600 ${Math.round(16 * dpr)}px "Segoe UI", system-ui, sans-serif`;
+          ctx.fillText(
+            "カードは切り刻まれました",
+            (stageW / 2) * dpr,
+            (stageH / 2 - 14) * dpr
+          );
+          ctx.fillStyle = "rgba(148, 163, 184, 0.5)";
+          ctx.font = `400 ${Math.round(13 * dpr)}px "Segoe UI", system-ui, sans-serif`;
+          ctx.fillText(
+            "下の「✨ カードを復元」ボタンで元の生きた HTML カードに戻せます",
+            (stageW / 2) * dpr,
+            (stageH / 2 + 14) * dpr
+          );
+          ctx.restore();
+        } else {
+          // 切り刻み〜落下〜復元：各ポリゴン破片をクリッピングして生きたHTMLを描画
+          for (const s of shards) {
+            if (s.alpha <= 0.01) continue;
+
+            ctx.save();
+            ctx.globalAlpha = s.alpha;
+
+            // 破片の重心位置へ移動して回転
+            const worldCx = (originX + s.cx + s.dx) * dpr;
+            const worldCy = (originY + s.cy + s.dy) * dpr;
+            ctx.translate(worldCx, worldCy);
+            ctx.rotate(s.angle);
+
+            // ポリゴンパス作成（重心基準の相対座標）
+            ctx.beginPath();
+            for (let i = 0; i < s.poly.length; i++) {
+              const vx = (s.poly[i].x - s.cx) * dpr;
+              const vy = (s.poly[i].y - s.cy) * dpr;
+              if (i === 0) ctx.moveTo(vx, vy);
+              else ctx.lineTo(vx, vy);
+            }
+            ctx.closePath();
+
+            // 破片の多角形でクリッピングして生きた HTML カードを描画！
+            ctx.save();
+            ctx.clip();
+            ctx.drawElementImage(card, -s.cx * dpr, -s.cy * dpr);
+            ctx.restore();
+
+            // 切断された断面エッジのみに鋭い光のハイライト線を描く（カードの角丸内側に収める）
+            ctx.save();
+            drawRoundedRectPath(
+              ctx,
+              -s.cx * dpr,
+              -s.cy * dpr,
+              cardW * dpr,
+              cardH * dpr,
+              20 * dpr
+            );
+            ctx.clip();
+            ctx.beginPath();
+            for (let i = 0; i < s.poly.length; i++) {
+              const p1 = s.poly[i];
+              const p2 = s.poly[(i + 1) % s.poly.length];
+              if (isOuterEdge(p1, p2, cardW, cardH)) continue;
+              ctx.moveTo((p1.x - s.cx) * dpr, (p1.y - s.cy) * dpr);
+              ctx.lineTo((p2.x - s.cx) * dpr, (p2.y - s.cy) * dpr);
+            }
+            ctx.strokeStyle =
+              state === "slicing" || state === "pause"
+                ? "rgba(186, 230, 253, 0.9)"
+                : "rgba(148, 163, 184, 0.52)";
+            ctx.lineWidth = (state === "slicing" || state === "pause" ? 1.8 : 1.2) * dpr;
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.restore();
+          }
+        }
+
+        // 斬撃の閃光ライン描画
+        for (const ef of slashEffects) {
+          const curX = ef.ax + (ef.bx - ef.ax) * ef.progress;
+          const curY = ef.ay + (ef.by - ef.ay) * ef.progress;
+
+          ctx.save();
+          ctx.lineCap = "round";
+
+          // 外側のネオングロー
+          ctx.beginPath();
+          ctx.moveTo(ef.ax * dpr, ef.ay * dpr);
+          ctx.lineTo(curX * dpr, curY * dpr);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${ef.alpha * 0.75})`;
+          ctx.lineWidth = 8 * dpr;
+          ctx.shadowColor = "rgba(56, 189, 248, 0.95)";
+          ctx.shadowBlur = 18 * dpr;
+          ctx.stroke();
+
+          // 芯の白い閃光
+          ctx.beginPath();
+          ctx.moveTo(ef.ax * dpr, ef.ay * dpr);
+          ctx.lineTo(curX * dpr, curY * dpr);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${ef.alpha})`;
+          ctx.lineWidth = 2.4 * dpr;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 火花パーティクル描画
+        for (const p of sparks) {
+          const t = 1 - p.life / p.maxLife;
+          ctx.save();
+          ctx.fillStyle = `hsla(${p.hue}, 95%, 72%, ${t})`;
+          ctx.shadowColor = `hsla(${p.hue}, 95%, 65%, ${t})`;
+          ctx.shadowBlur = 8 * dpr;
+          ctx.beginPath();
+          ctx.arc(p.x * dpr, p.y * dpr, p.size * t * dpr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // ========================================
+      // 9. イベント登録・リサイズ監視
+      // ========================================
+      if (apiSupported) {
+        canvas.addEventListener("paint", renderScene);
+
+        const resizeObserver = new ResizeObserver(([entry]) => {
+          const dpc = entry.devicePixelContentBoxSize?.[0];
+          const dpr = window.devicePixelRatio || 1;
+          canvas.width = dpc
+            ? dpc.inlineSize
+            : Math.round(entry.contentRect.width * dpr);
+          canvas.height = dpc
+            ? dpc.blockSize
+            : Math.round(entry.contentRect.height * dpr);
+          syncMetrics();
+          canvas.requestPaint();
+        });
+
+        try {
+          resizeObserver.observe(canvas, { box: "device-pixel-content-box" });
+        } catch {
+          resizeObserver.observe(canvas);
+        }
+
+        // 初回描画を要求
+        canvas.requestPaint();
+      }
+
+      // ボタン操作
+      cardSliceBtn.addEventListener("click", startSliceAnimation);
+      sliceBtn.addEventListener("click", startSliceAnimation);
+      restoreBtn.addEventListener("click", startRestoreAnimation);
+
+      // モード切替
+      for (const btn of modeButtons) {
+        btn.addEventListener("click", () => {
+          mode = btn.dataset.mode;
+          for (const other of modeButtons) {
+            const active = other === btn;
+            other.classList.toggle("is-active", active);
+            other.setAttribute("aria-pressed", String(active));
+          }
+          // 既に切り刻まれた後なら、復元を待たず自動で戻してすぐ試せるようにしてもよいが、
+          // モード変更だけ反映し、idle時なら次回の斬撃から新モードになる
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
