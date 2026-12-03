@@ -12,15 +12,25 @@
     }
 
     :root {
-      --bg-base: #090d16;
-      --bg-surface: #111827;
-      --border-subtle: rgba(148, 163, 184, 0.18);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent-cyan: #38bdf8;
-      --accent-indigo: #818cf8;
-      --accent-rose: #fb7185;
-      --accent-emerald: #34d399;
+      /* 和紙と墨と朱、三色だけで組む */
+      --paper: #f2ece0;
+      --paper-deep: #e9e1d0;
+      --paper-card: #fbf8f1;
+      --ink: #1e1b17;
+      --ink-soft: #4a443b;
+      --ink-faint: #6b6357;
+      --line: rgba(30, 27, 23, 0.16);
+      --line-strong: rgba(30, 27, 23, 0.32);
+      --shu: #b8322a;
+      --shu-deep: #962820;
+
+      --font-mincho: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+      --font-gothic: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", system-ui, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+
+      /* 和紙の地合い（細かな粒）と繊維（横に流れるすじ） */
+      --washi-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.32 0 0 0 0 0.27 0 0 0 0 0.2 0 0 0 0.10 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      --washi-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.32' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 0 0.28 0 0 0 0.16 -0.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
     }
 
     body {
@@ -28,20 +38,17 @@
       justify-content: center;
       align-items: center;
       min-height: 100vh;
-      padding: 24px 16px;
-      background:
-        radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 45%),
-        radial-gradient(circle at 80% 85%, rgba(251, 113, 133, 0.12), transparent 45%),
-        var(--bg-base);
-      color: var(--text-main);
-      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif;
+      padding: 32px 16px;
+      background: var(--washi-fiber), var(--washi-grain), var(--paper);
+      color: var(--ink);
+      font-family: var(--font-gothic);
     }
 
     .app {
       width: min(100%, 860px);
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
     }
 
     /* ========================================
@@ -53,74 +60,63 @@
       justify-content: space-between;
       align-items: flex-end;
       gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line-strong);
     }
 
     .title-group h1 {
-      font-size: clamp(1.25rem, 2.5vw, 1.6rem);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      gap: 10px;
+      font-family: var(--font-mincho);
+      font-size: clamp(1.4rem, 2.8vw, 1.85rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--ink);
     }
 
     .title-group p {
-      margin-top: 4px;
+      margin-top: 6px;
       font-size: 0.85rem;
-      color: var(--text-muted);
+      color: var(--ink-soft);
     }
 
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 12px;
-      border-radius: 999px;
       font-size: 0.78rem;
-      font-weight: 600;
-      border: 1px solid var(--border-subtle);
-      background: rgba(15, 23, 42, 0.8);
-      color: var(--text-muted);
+      color: var(--ink-faint);
     }
 
     .status-pill::before {
       content: "";
       width: 8px;
       height: 8px;
-      border-radius: 50%;
-      background: #64748b;
+      background: var(--ink-faint);
     }
 
     .status-pill.is-supported {
-      color: #a7f3d0;
-      border-color: rgba(52, 211, 153, 0.35);
-      background: rgba(6, 78, 59, 0.35);
+      color: var(--ink-soft);
     }
 
     .status-pill.is-supported::before {
-      background: var(--accent-emerald);
-      box-shadow: 0 0 10px var(--accent-emerald);
+      background: var(--ink);
     }
 
     .status-pill.is-unsupported {
-      color: #fecdd3;
-      border-color: rgba(251, 113, 133, 0.4);
-      background: rgba(136, 19, 55, 0.35);
+      color: var(--shu);
     }
 
     .status-pill.is-unsupported::before {
-      background: var(--accent-rose);
+      background: var(--shu);
     }
 
     .api-notice {
       display: none;
       padding: 14px 16px;
-      border-radius: 12px;
-      border: 1px solid rgba(251, 113, 133, 0.45);
-      background: rgba(136, 19, 55, 0.25);
-      color: #ffe4e6;
+      border-left: 3px solid var(--shu);
+      background: rgba(184, 50, 42, 0.06);
+      color: var(--ink);
       font-size: 0.86rem;
-      line-height: 1.65;
+      line-height: 1.75;
     }
 
     .api-notice.is-visible {
@@ -128,30 +124,20 @@
     }
 
     .api-notice code {
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: rgba(0, 0, 0, 0.35);
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      padding: 1px 5px;
+      background: rgba(30, 27, 23, 0.07);
+      font-family: var(--font-mono);
       font-size: 0.82em;
     }
 
     /* ========================================
-       Canvas ステージ
+       Canvas ステージ（一枚の大きな和紙）
        ======================================== */
     .stage-shell {
       position: relative;
-      border-radius: 22px;
-      border: 1px solid var(--border-subtle);
-      background:
-        radial-gradient(circle at 50% 42%, rgba(30, 41, 59, 0.72), rgba(9, 13, 22, 0.94)),
-        var(--bg-surface);
-      background-image:
-        radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px),
-        radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.08), transparent 60%);
-      background-size: 24px 24px, 100% 100%;
-      box-shadow:
-        0 24px 60px rgba(0, 0, 0, 0.55),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      border-radius: 3px;
+      border: 1px solid var(--line);
+      background: var(--washi-fiber), var(--washi-grain), var(--paper-deep);
       overflow: hidden;
     }
 
@@ -165,23 +151,24 @@
     .stage-hud {
       position: absolute;
       top: 14px;
-      left: 16px;
-      right: 16px;
+      left: 18px;
+      right: 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       pointer-events: none;
       font-size: 0.75rem;
-      color: rgba(148, 163, 184, 0.85);
+      color: var(--ink-faint);
     }
 
     .hud-tag {
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      backdrop-filter: blur(6px);
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-family: var(--font-mono);
+    }
+
+    .hud-tag.is-count {
+      font-family: var(--font-mincho);
+      font-size: 0.85rem;
+      color: var(--ink-soft);
     }
 
     /* ========================================
@@ -190,12 +177,12 @@
        ======================================== */
     .live-card {
       width: 390px;
-      padding: 24px;
-      border-radius: 20px;
-      background: linear-gradient(145deg, #1e293b 0%, #0f172a 58%, #17122b 100%);
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      color: #f8fafc;
-      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif;
+      padding: 26px 26px 22px;
+      border-radius: 3px;
+      background: var(--washi-grain), var(--paper-card);
+      border: 1px solid rgba(30, 27, 23, 0.14);
+      color: var(--ink);
+      font-family: var(--font-gothic);
       display: flex;
       flex-direction: column;
       gap: 16px;
@@ -203,13 +190,24 @@
       overflow: hidden;
     }
 
+    /* 見出し横の落款（朱の角印） */
     .live-card::before {
-      content: "";
+      content: "斬";
       position: absolute;
-      inset: 0;
-      background:
-        radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.26), transparent 44%),
-        radial-gradient(circle at 12% 90%, rgba(244, 63, 94, 0.22), transparent 48%);
+      top: 62px;
+      right: 24px;
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--shu);
+      border-radius: 3px;
+      color: var(--shu);
+      font-family: var(--font-mincho);
+      font-size: 1.1rem;
+      font-weight: 700;
+      opacity: 0.72;
+      transform: rotate(-4deg);
       pointer-events: none;
     }
 
@@ -221,93 +219,85 @@
     .card-top {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: baseline;
       gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
     }
 
     .live-badge {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      color: #7dd3fc;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+      gap: 8px;
+      color: var(--ink-soft);
+      font-family: var(--font-mincho);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
     }
 
     .live-dot {
       width: 7px;
       height: 7px;
-      border-radius: 50%;
-      background: #38bdf8;
+      background: var(--shu);
     }
 
     .card-clock {
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 0.92rem;
-      font-weight: 700;
-      color: #e2e8f0;
-      padding: 4px 10px;
-      border-radius: 8px;
-      background: rgba(2, 6, 23, 0.55);
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--ink-soft);
       font-variant-numeric: tabular-nums;
     }
 
     .card-title {
-      font-size: 1.32rem;
-      font-weight: 800;
-      line-height: 1.45;
-      letter-spacing: -0.01em;
-      color: #ffffff;
+      font-family: var(--font-mincho);
+      font-size: 1.4rem;
+      font-weight: 600;
+      line-height: 1.6;
+      letter-spacing: 0.03em;
+      color: var(--ink);
+      padding-right: 48px;
     }
 
     .card-title ruby rt {
-      font-size: 0.52em;
-      font-weight: 600;
-      color: #7dd3fc;
-      letter-spacing: 0.06em;
+      font-size: 0.5em;
+      font-weight: 500;
+      color: var(--shu);
+      letter-spacing: 0.04em;
     }
 
     .card-desc {
       font-size: 0.84rem;
-      line-height: 1.65;
-      color: #cbd5e1;
+      line-height: 1.8;
+      color: var(--ink-soft);
     }
 
     .card-input-wrap {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
     }
 
     .card-input-label {
       font-size: 0.72rem;
-      font-weight: 600;
-      color: #94a3b8;
-      letter-spacing: 0.04em;
+      color: var(--ink-faint);
     }
 
     .card-input {
       width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.32);
-      background: rgba(2, 6, 23, 0.58);
-      color: #f8fafc;
-      font: inherit;
-      font-size: 0.88rem;
+      padding: 6px 2px;
+      border: none;
+      border-bottom: 1px solid var(--line-strong);
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-mincho);
+      font-size: 1rem;
       outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
+      transition: border-color 0.2s;
     }
 
     .card-input:focus {
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+      border-bottom-color: var(--ink);
     }
 
     .card-actions {
@@ -315,28 +305,28 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding-top: 4px;
+      padding-top: 6px;
     }
 
     .like-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 8px 13px;
-      border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      background: rgba(30, 41, 59, 0.75);
-      color: #e2e8f0;
+      padding: 8px 12px;
+      border-radius: 2px;
+      border: 1px solid var(--line-strong);
+      background: transparent;
+      color: var(--ink-soft);
       font: inherit;
       font-size: 0.82rem;
-      font-weight: 600;
+      font-variant-numeric: tabular-nums;
       cursor: pointer;
-      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      transition: border-color 0.15s, color 0.15s, transform 0.1s;
     }
 
     .like-btn:hover {
-      background: rgba(51, 65, 85, 0.9);
-      border-color: rgba(251, 113, 133, 0.55);
+      border-color: var(--ink);
+      color: var(--ink);
     }
 
     .like-btn:active {
@@ -344,30 +334,26 @@
     }
 
     .like-heart {
-      color: #fb7185;
+      color: var(--shu);
     }
 
     .card-slice-btn {
       flex: 1;
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      gap: 8px;
       padding: 10px 16px;
       border: none;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #f43f5e 0%, #e11d48 55%, #be123c 100%);
-      color: #ffffff;
-      font: inherit;
-      font-size: 0.88rem;
-      font-weight: 700;
+      border-radius: 2px;
+      background: var(--ink);
+      color: var(--paper-card);
+      font-family: var(--font-mincho);
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: 0.2em;
       cursor: pointer;
-      box-shadow: 0 6px 18px rgba(244, 63, 94, 0.35);
-      transition: filter 0.15s, transform 0.1s;
+      transition: background 0.15s, transform 0.1s;
     }
 
     .card-slice-btn:hover {
-      filter: brightness(1.12);
+      background: #000;
     }
 
     .card-slice-btn:active {
@@ -382,44 +368,36 @@
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      padding: 14px 18px;
-      border-radius: 16px;
-      border: 1px solid var(--border-subtle);
-      background: rgba(15, 23, 42, 0.78);
-      backdrop-filter: blur(10px);
+      gap: 14px;
+      padding: 4px 0;
     }
 
     .mode-group {
       display: inline-flex;
-      padding: 4px;
-      border-radius: 12px;
-      background: rgba(2, 6, 23, 0.65);
-      border: 1px solid rgba(148, 163, 184, 0.15);
-      gap: 4px;
+      gap: 22px;
     }
 
     .mode-btn {
-      padding: 8px 14px;
+      padding: 6px 2px;
       border: none;
-      border-radius: 8px;
+      border-bottom: 2px solid transparent;
       background: transparent;
-      color: var(--text-muted);
-      font: inherit;
-      font-size: 0.82rem;
+      color: var(--ink-faint);
+      font-family: var(--font-mincho);
+      font-size: 0.95rem;
       font-weight: 600;
+      letter-spacing: 0.08em;
       cursor: pointer;
-      transition: background 0.18s, color 0.18s;
+      transition: color 0.18s, border-color 0.18s;
     }
 
     .mode-btn:hover {
-      color: var(--text-main);
+      color: var(--ink);
     }
 
     .mode-btn.is-active {
-      background: rgba(56, 189, 248, 0.18);
-      color: #bae6fd;
-      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+      color: var(--ink);
+      border-bottom-color: var(--shu);
     }
 
     .action-group {
@@ -430,59 +408,60 @@
 
     .btn-primary,
     .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 18px;
-      border-radius: 10px;
-      font: inherit;
-      font-size: 0.88rem;
-      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 2px;
+      font-family: var(--font-mincho);
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
       cursor: pointer;
-      transition: transform 0.12s, filter 0.18s, background 0.18s, opacity 0.18s;
+      transition: transform 0.12s, background 0.18s, color 0.18s, opacity 0.18s;
     }
 
     .btn-primary {
-      border: none;
-      background: linear-gradient(135deg, #f43f5e, #ec4899);
+      border: 1px solid var(--shu);
+      background: var(--shu);
       color: #fff;
-      box-shadow: 0 8px 22px rgba(244, 63, 94, 0.32);
     }
 
     .btn-primary:hover:not(:disabled) {
-      filter: brightness(1.1);
-      transform: translateY(-1px);
+      background: var(--shu-deep);
+      border-color: var(--shu-deep);
     }
 
     .btn-secondary {
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      background: rgba(30, 41, 59, 0.85);
-      color: #f1f5f9;
+      border: 1px solid var(--ink);
+      background: transparent;
+      color: var(--ink);
     }
 
     .btn-secondary:hover:not(:disabled) {
-      background: rgba(51, 65, 85, 0.95);
-      transform: translateY(-1px);
+      background: var(--ink);
+      color: var(--paper-card);
+    }
+
+    .btn-primary:active:not(:disabled),
+    .btn-secondary:active:not(:disabled) {
+      transform: translateY(1px);
     }
 
     .btn-primary:disabled,
     .btn-secondary:disabled {
-      opacity: 0.4;
+      opacity: 0.35;
       cursor: not-allowed;
-      transform: none;
     }
 
     .hint {
       font-size: 0.8rem;
-      color: var(--text-muted);
-      line-height: 1.6;
+      color: var(--ink-faint);
+      line-height: 1.8;
       text-align: center;
     }
 
     .hint code {
-      color: #bae6fd;
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 0.88em;
+      color: var(--shu);
+      font-family: var(--font-gothic);
+      font-size: 1em;
     }
 
     @media (max-width: 640px) {
@@ -492,7 +471,7 @@
 
       .live-card {
         width: 310px;
-        padding: 18px;
+        padding: 20px;
       }
 
       .controls {
@@ -500,22 +479,19 @@
         align-items: stretch;
       }
 
-      .mode-group {
-        justify-content: center;
-      }
-
+      .mode-group,
       .action-group {
         justify-content: center;
       }
     }
-  </style>
+</style>
 </head>
 <body>
   <main class="app">
     <header class="header">
       <div class="title-group">
-        <h1>HTML-in-Canvas Card Slice</h1>
-        <p>生きた HTML カードを Canvas 上でリアルタイムに切り刻むアニメーション</p>
+        <h1>紙を斬る</h1>
+        <p>HTML-in-Canvas で描いた生きた HTML の紙片を、その場で斬り、裂き、破る</p>
       </div>
       <div id="api-status" class="status-pill">API 確認中…</div>
     </header>
@@ -529,7 +505,7 @@
     <section class="stage-shell" aria-label="HTML-in-Canvas ステージ">
       <div class="stage-hud" aria-hidden="true">
         <span class="hud-tag">&lt;canvas content="drawable"&gt;</span>
-        <span id="shard-counter" class="hud-tag">SHARDS: 1</span>
+        <span id="shard-counter" class="hud-tag is-count">一枚</span>
       </div>
 
       <!--
@@ -547,7 +523,7 @@
           <div class="card-top">
             <span class="live-badge">
               <span class="live-dot"></span>
-              LIVE DOM IN CANVAS
+              生きた HTML
             </span>
             <time id="card-clock" class="card-clock">--:--:--</time>
           </div>
@@ -567,7 +543,7 @@
               id="card-memo"
               class="card-input"
               type="text"
-              value="HTML-in-Canvas 最高！"
+              value="ここに一筆、書いてから斬る"
               autocomplete="off"
             >
           </div>
@@ -578,7 +554,7 @@
               <span id="like-count">12</span>
             </button>
             <button id="card-slice-btn" class="card-slice-btn" type="button">
-              ⚔️ このカードを切り刻む
+              斬る
             </button>
           </div>
         </article>
@@ -587,19 +563,19 @@
 
     <section class="controls" aria-label="アニメーション操作">
       <div class="mode-group" role="radiogroup" aria-label="切り刻みモード">
-        <button class="mode-btn is-active" type="button" data-mode="slash" aria-pressed="true">⚔️ 居合斬り</button>
-        <button class="mode-btn" type="button" data-mode="shred" aria-pressed="false">📄 シュレッダー</button>
-        <button class="mode-btn" type="button" data-mode="shatter" aria-pressed="false">💎 粉砕</button>
+        <button class="mode-btn is-active" type="button" data-mode="slash" aria-pressed="true">居合斬り</button>
+        <button class="mode-btn" type="button" data-mode="shred" aria-pressed="false">細断</button>
+        <button class="mode-btn" type="button" data-mode="shatter" aria-pressed="false">破る</button>
       </div>
 
       <div class="action-group">
-        <button id="slice-btn" class="btn-primary" type="button">⚔️ カードを切り刻む</button>
-        <button id="restore-btn" class="btn-secondary" type="button" disabled>✨ カードを復元</button>
+        <button id="slice-btn" class="btn-primary" type="button">斬る</button>
+        <button id="restore-btn" class="btn-secondary" type="button" disabled>元に戻す</button>
       </div>
     </section>
 
     <p class="hint">
-      ヒント：切り刻む前にカード内のテキストを書き換えたり <code>♥</code> を押してみてください。落下中も破片の上で時計が進み続けます。
+      斬る前に、紙の上の文字を書き換えたり <code>♥</code> を押してみてください。舞い落ちる紙片の上でも、時計は進み続けます。
     </p>
   </main>
 
@@ -636,8 +612,8 @@
 
       const apiSupported = isHtmlInCanvasAvailable();
       statusEl.textContent = apiSupported
-        ? "HTML-in-Canvas: 利用可能"
-        : "HTML-in-Canvas: 未対応ブラウザー";
+        ? "HTML-in-Canvas 対応"
+        : "HTML-in-Canvas 未対応";
       statusEl.classList.add(apiSupported ? "is-supported" : "is-unsupported");
       if (!apiSupported) {
         noticeEl.classList.add("is-visible");
@@ -827,7 +803,7 @@
 
       function updateHud() {
         const count = state === "idle" ? 1 : shards.length;
-        shardCounterEl.textContent = `SHARDS: ${count}`;
+        shardCounterEl.textContent = count === 1 ? "一枚" : `紙片 ${count} 枚`;
       }
 
       function updateButtons() {
@@ -896,7 +872,9 @@
             life: 0,
             maxLife: 0.26 + Math.random() * 0.26,
             size: 1.5 + Math.random() * 2.5,
-            hue: Math.random() > 0.4 ? 195 : 345,
+            kind: Math.random() > 0.45 ? "ink" : "paper",
+            rot: Math.random() * Math.PI,
+            vr: (Math.random() - 0.5) * 14,
           });
         }
       }
@@ -941,6 +919,7 @@
           by: originY + cut.by,
           progress: 0,
           alpha: 1,
+          width: 7,
         });
         spawnSparks(cut.ax, cut.ay, cut.bx, cut.by, 14);
         screenShake = 4.5;
@@ -1043,7 +1022,9 @@
             life: 0,
             maxLife: 0.35 + Math.random() * 0.35,
             size: 1.6 + Math.random() * 2.8,
-            hue: Math.random() > 0.5 ? 195 : 340,
+            kind: Math.random() > 0.5 ? "ink" : "paper",
+            rot: Math.random() * Math.PI,
+            vr: (Math.random() - 0.5) * 16,
           });
         }
 
@@ -1089,7 +1070,8 @@
               bx: originX + i * sw,
               by: originY + cardH + 12,
               progress: 0,
-              alpha: 0.85,
+              alpha: 0.7,
+              width: 2.2,
             });
           }
           screenShake = 5;
@@ -1155,7 +1137,7 @@
           const ef = slashEffects[i];
           ef.progress = Math.min(1, ef.progress + dt * 9.5);
           if (ef.progress >= 1) {
-            ef.alpha -= dt * 3.8;
+            ef.alpha -= dt * 2.6;
           }
           if (ef.alpha <= 0) slashEffects.splice(i, 1);
         }
@@ -1163,8 +1145,16 @@
         // 火花パーティクル更新
         for (let i = sparks.length - 1; i >= 0; i--) {
           const p = sparks[i];
-          p.life += dt;
-          p.vy += 420 * dt;
+          if (p.kind === "paper") {
+            // 紙片は軽く、空気に押されてゆっくり舞う
+            p.life += dt * 0.55;
+            p.vx *= Math.pow(0.9, dt * 60);
+            p.vy = Math.min(p.vy * Math.pow(0.94, dt * 60) + 260 * dt, 140);
+          } else {
+            p.life += dt;
+            p.vy += 420 * dt;
+          }
+          p.rot += p.vr * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           if (p.life >= p.maxLife) sparks.splice(i, 1);
@@ -1297,6 +1287,55 @@
         c.roundRect(x, y, w, h, r);
       }
 
+      // 入り（打ち込み）と抜き（払い）のある墨の一筆を描く
+      function drawBrushStroke(ax, ay, bx, by, progress, maxW, alpha, dpr) {
+        if (alpha <= 0 || progress <= 0) return;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const steps = 32;
+        const left = [];
+        const right = [];
+
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * progress;
+          const x = ax + dx * t;
+          const y = ay + dy * t;
+          const enter = Math.min(1, t / 0.08);            // 打ち込み
+          const exit = Math.pow(Math.max(0, 1 - t), 0.6); // 払い
+          const head = Math.min(1, (progress - t) / 0.05 + 0.2); // 走っている筆先
+          const half = maxW * 0.5 * enter * exit * head;
+          left.push(x + nx * half, y + ny * half);
+          right.push(x - nx * half, y - ny * half);
+        }
+
+        ctx.save();
+        ctx.fillStyle = `rgba(30, 27, 23, ${alpha * 0.92})`;
+        ctx.beginPath();
+        ctx.moveTo(left[0], left[1]);
+        for (let i = 2; i < left.length; i += 2) ctx.lineTo(left[i], left[i + 1]);
+        for (let i = right.length - 2; i >= 0; i -= 2) ctx.lineTo(right[i], right[i + 1]);
+        ctx.closePath();
+        ctx.fill();
+
+        // かすれ：筆の外側に走る細い掠れ線
+        const dryEnd = Math.min(progress, 0.82);
+        if (maxW > 4 * dpr && dryEnd > 0.1) {
+          ctx.strokeStyle = `rgba(30, 27, 23, ${alpha * 0.4})`;
+          ctx.lineWidth = 0.7 * dpr;
+          for (const k of [0.62, -0.7]) {
+            const off = maxW * k;
+            ctx.beginPath();
+            ctx.moveTo(ax + dx * 0.1 + nx * off, ay + dy * 0.1 + ny * off);
+            ctx.lineTo(ax + dx * dryEnd + nx * off * 0.6, ay + dy * dryEnd + ny * off * 0.6);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
       function renderScene() {
         ctx.reset();
         const dpr = window.devicePixelRatio || 1;
@@ -1313,9 +1352,9 @@
           // 通常時：カードを1回だけそのまま描画
           // → HTML-in-Canvas が描画座標に合わせてDOMのクリック・入力位置を自動同期！
           ctx.save();
-          ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-          ctx.shadowBlur = 36 * dpr;
-          ctx.shadowOffsetY = 18 * dpr;
+          ctx.shadowColor = "rgba(70, 55, 35, 0.22)";
+          ctx.shadowBlur = 14 * dpr;
+          ctx.shadowOffsetY = 5 * dpr;
           ctx.drawElementImage(card, originX * dpr, originY * dpr);
           ctx.restore();
 
@@ -1328,15 +1367,11 @@
               originY * dpr,
               cardW * dpr,
               cardH * dpr,
-              20 * dpr
+              3 * dpr
             );
-            ctx.strokeStyle = `rgba(125, 211, 252, ${restoreFlash * 0.9})`;
-            ctx.lineWidth = 3 * dpr;
-            ctx.shadowColor = "rgba(56, 189, 248, 0.9)";
-            ctx.shadowBlur = 24 * dpr;
+            ctx.strokeStyle = `rgba(184, 50, 42, ${restoreFlash * 0.75})`;
+            ctx.lineWidth = 1.5 * dpr;
             ctx.stroke();
-            ctx.fillStyle = `rgba(186, 230, 253, ${restoreFlash * 0.18})`;
-            ctx.fill();
             ctx.restore();
           }
         } else if (state === "shattered") {
@@ -1344,19 +1379,19 @@
           ctx.save();
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillStyle = "rgba(148, 163, 184, 0.78)";
-          ctx.font = `600 ${Math.round(16 * dpr)}px "Segoe UI", system-ui, sans-serif`;
+          ctx.fillStyle = "rgba(30, 27, 23, 0.82)";
+          ctx.font = `600 ${Math.round(19 * dpr)}px "Yu Mincho", "Hiragino Mincho ProN", serif`;
           ctx.fillText(
-            "カードは切り刻まれました",
+            "紙は斬られ、散りました",
             (stageW / 2) * dpr,
             (stageH / 2 - 14) * dpr
           );
-          ctx.fillStyle = "rgba(148, 163, 184, 0.5)";
-          ctx.font = `400 ${Math.round(13 * dpr)}px "Segoe UI", system-ui, sans-serif`;
+          ctx.fillStyle = "rgba(74, 68, 59, 0.9)";
+          ctx.font = `400 ${Math.round(13 * dpr)}px "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif`;
           ctx.fillText(
-            "下の「✨ カードを復元」ボタンで元の生きた HTML カードに戻せます",
+            "「元に戻す」で、もとの一枚に戻せます",
             (stageW / 2) * dpr,
-            (stageH / 2 + 14) * dpr
+            (stageH / 2 + 18) * dpr
           );
           ctx.restore();
         } else {
@@ -1397,7 +1432,7 @@
               -s.cy * dpr,
               cardW * dpr,
               cardH * dpr,
-              20 * dpr
+              3 * dpr
             );
             ctx.clip();
             ctx.beginPath();
@@ -1410,9 +1445,9 @@
             }
             ctx.strokeStyle =
               state === "slicing" || state === "pause"
-                ? "rgba(186, 230, 253, 0.9)"
-                : "rgba(148, 163, 184, 0.52)";
-            ctx.lineWidth = (state === "slicing" || state === "pause" ? 1.8 : 1.2) * dpr;
+                ? "rgba(30, 27, 23, 0.55)"
+                : "rgba(30, 27, 23, 0.2)";
+            ctx.lineWidth = (state === "slicing" || state === "pause" ? 1.1 : 0.8) * dpr;
             ctx.stroke();
             ctx.restore();
 
@@ -1422,42 +1457,46 @@
 
         // 斬撃の閃光ライン描画
         for (const ef of slashEffects) {
-          const curX = ef.ax + (ef.bx - ef.ax) * ef.progress;
-          const curY = ef.ay + (ef.by - ef.ay) * ef.progress;
-
-          ctx.save();
-          ctx.lineCap = "round";
-
-          // 外側のネオングロー
-          ctx.beginPath();
-          ctx.moveTo(ef.ax * dpr, ef.ay * dpr);
-          ctx.lineTo(curX * dpr, curY * dpr);
-          ctx.strokeStyle = `rgba(56, 189, 248, ${ef.alpha * 0.75})`;
-          ctx.lineWidth = 8 * dpr;
-          ctx.shadowColor = "rgba(56, 189, 248, 0.95)";
-          ctx.shadowBlur = 18 * dpr;
-          ctx.stroke();
-
-          // 芯の白い閃光
-          ctx.beginPath();
-          ctx.moveTo(ef.ax * dpr, ef.ay * dpr);
-          ctx.lineTo(curX * dpr, curY * dpr);
-          ctx.strokeStyle = `rgba(255, 255, 255, ${ef.alpha})`;
-          ctx.lineWidth = 2.4 * dpr;
-          ctx.stroke();
-          ctx.restore();
+          drawBrushStroke(
+            ef.ax * dpr,
+            ef.ay * dpr,
+            ef.bx * dpr,
+            ef.by * dpr,
+            ef.progress,
+            (ef.width || 6) * dpr,
+            Math.max(0, ef.alpha),
+            dpr
+          );
         }
 
         // 火花パーティクル描画
         for (const p of sparks) {
-          const t = 1 - p.life / p.maxLife;
+          const t = Math.max(0, 1 - p.life / p.maxLife);
           ctx.save();
-          ctx.fillStyle = `hsla(${p.hue}, 95%, 72%, ${t})`;
-          ctx.shadowColor = `hsla(${p.hue}, 95%, 65%, ${t})`;
-          ctx.shadowBlur = 8 * dpr;
-          ctx.beginPath();
-          ctx.arc(p.x * dpr, p.y * dpr, p.size * t * dpr, 0, Math.PI * 2);
-          ctx.fill();
+          if (p.kind === "paper") {
+            // 小さな紙片：生成りの面に淡い墨の縁
+            const w = p.size * 2.4 * dpr;
+            const h = p.size * 1.5 * dpr;
+            ctx.translate(p.x * dpr, p.y * dpr);
+            ctx.rotate(p.rot);
+            ctx.scale(1, Math.cos(p.rot * 1.7)); // ひらひら裏返る
+            ctx.globalAlpha = t;
+            ctx.fillStyle = "#fbf8f1";
+            ctx.fillRect(-w / 2, -h / 2, w, h);
+            ctx.strokeStyle = "rgba(30, 27, 23, 0.3)";
+            ctx.lineWidth = 0.6 * dpr;
+            ctx.strokeRect(-w / 2, -h / 2, w, h);
+          } else {
+            // 墨の飛沫：進行方向に少し伸びた滴
+            const speed = Math.hypot(p.vx, p.vy) || 1;
+            const r = p.size * (0.55 + 0.45 * t) * dpr;
+            ctx.translate(p.x * dpr, p.y * dpr);
+            ctx.rotate(Math.atan2(p.vy, p.vx));
+            ctx.fillStyle = `rgba(30, 27, 23, ${0.88 * t})`;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * Math.min(2.2, 1 + speed / 400), r, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.restore();
         }
       }
