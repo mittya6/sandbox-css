@@ -596,6 +596,15 @@
 
       const ctx = canvas.getContext("2d");
 
+      // 【軽量化】カードの描画結果を保持するオフスクリーンキャッシュ
+      // 破片ごとに drawElementImage() を呼ぶと、1フレームで生きたHTMLを数十回ラスタライズしてしまう。
+      // カードは1フレームにつき最大1回だけ描き、破片はこのキャッシュをパターンとして塗る。
+      const cardCache = document.createElement("canvas");
+      const cacheCtx = cardCache.getContext("2d");
+      const patternMatrix = new DOMMatrix();
+      let cardPattern = null;
+      let cacheDirty = true;
+
       // ========================================
       // 1. HTML-in-Canvas API 対応チェック
       // ========================================
@@ -636,6 +645,8 @@
         const ss = String(now.getSeconds()).padStart(2, "0");
         const ds = Math.floor(now.getMilliseconds() / 100);
         clockEl.textContent = `${hh}:${mm}:${ss}.${ds}`;
+        // カード見た目が変わったのでキャッシュを作り直す
+        cacheDirty = true;
       }
       updateClock();
       setInterval(updateClock, 100);
@@ -773,6 +784,7 @@
         cardH = card.offsetHeight || 310;
         originX = Math.round((stageW - cardW) / 2);
         originY = Math.round((stageH - cardH) / 2) - 10;
+        cacheDirty = true;
       }
 
       function createShard(poly, offsetX = 0, offsetY = 0) {
@@ -1336,10 +1348,32 @@
         ctx.restore();
       }
 
+      // カードを Canvas 左上に一度だけ描き、その領域をキャッシュへ写し取る
+      function refreshCardCache(dpr) {
+        const w = Math.max(1, Math.ceil(cardW * dpr));
+        const h = Math.max(1, Math.ceil(cardH * dpr));
+        if (cardCache.width !== w || cardCache.height !== h) {
+          cardCache.width = w;
+          cardCache.height = h;
+        } else {
+          cacheCtx.clearRect(0, 0, w, h);
+        }
+        ctx.drawElementImage(card, 0, 0);
+        cacheCtx.drawImage(canvas, 0, 0, w, h, 0, 0, w, h);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        cardPattern = ctx.createPattern(cardCache, "no-repeat");
+        cacheDirty = false;
+      }
+
       function renderScene() {
         ctx.reset();
         const dpr = window.devicePixelRatio || 1;
-        syncMetrics();
+        // ※ syncMetrics() は毎フレーム呼ばない（強制レイアウトが発生するため）
+
+        const needsShards = state !== "idle" && state !== "shattered";
+        if (needsShards && (cacheDirty || !cardPattern)) {
+          refreshCardCache(dpr);
+        }
 
         // 画面シェイク適用
         const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 2 * dpr : 0;
@@ -1395,18 +1429,22 @@
           );
           ctx.restore();
         } else {
-          // 切り刻み〜落下〜復元：各ポリゴン破片をクリッピングして生きたHTMLを描画
+          // 切り刻み〜落下〜復元：キャッシュしたカード画像をパターンにして各破片ポリゴンを塗る
+          // （clip() + drawElementImage() を破片ごとに行うより大幅に軽い）
+          const isCutting = state === "slicing" || state === "pause";
+          const edgeStyle = isCutting ? "rgba(30, 27, 23, 0.55)" : "rgba(30, 27, 23, 0.2)";
+          const edgeWidth = (isCutting ? 1.1 : 0.8) * dpr;
+
           for (const s of shards) {
             if (s.alpha <= 0.01) continue;
 
-            ctx.save();
+            // 破片の重心位置へ移動して回転（save/restore を使わず変換を直接設定）
+            const worldCx = (originX + s.cx + s.dx) * dpr + shakeX;
+            const worldCy = (originY + s.cy + s.dy) * dpr + shakeY;
+            const cos = Math.cos(s.angle);
+            const sin = Math.sin(s.angle);
+            ctx.setTransform(cos, sin, -sin, cos, worldCx, worldCy);
             ctx.globalAlpha = s.alpha;
-
-            // 破片の重心位置へ移動して回転
-            const worldCx = (originX + s.cx + s.dx) * dpr;
-            const worldCy = (originY + s.cy + s.dy) * dpr;
-            ctx.translate(worldCx, worldCy);
-            ctx.rotate(s.angle);
 
             // ポリゴンパス作成（重心基準の相対座標）
             ctx.beginPath();
@@ -1418,23 +1456,13 @@
             }
             ctx.closePath();
 
-            // 破片の多角形でクリッピングして生きた HTML カードを描画！
-            ctx.save();
-            ctx.clip();
-            ctx.drawElementImage(card, -s.cx * dpr, -s.cy * dpr);
-            ctx.restore();
+            patternMatrix.e = -s.cx * dpr;
+            patternMatrix.f = -s.cy * dpr;
+            cardPattern.setTransform(patternMatrix);
+            ctx.fillStyle = cardPattern;
+            ctx.fill();
 
-            // 切断された断面エッジのみに鋭い光のハイライト線を描く（カードの角丸内側に収める）
-            ctx.save();
-            drawRoundedRectPath(
-              ctx,
-              -s.cx * dpr,
-              -s.cy * dpr,
-              cardW * dpr,
-              cardH * dpr,
-              3 * dpr
-            );
-            ctx.clip();
+            // 切断された断面エッジのみに細い墨線を描く
             ctx.beginPath();
             for (let i = 0; i < s.poly.length; i++) {
               const p1 = s.poly[i];
@@ -1443,16 +1471,12 @@
               ctx.moveTo((p1.x - s.cx) * dpr, (p1.y - s.cy) * dpr);
               ctx.lineTo((p2.x - s.cx) * dpr, (p2.y - s.cy) * dpr);
             }
-            ctx.strokeStyle =
-              state === "slicing" || state === "pause"
-                ? "rgba(30, 27, 23, 0.55)"
-                : "rgba(30, 27, 23, 0.2)";
-            ctx.lineWidth = (state === "slicing" || state === "pause" ? 1.1 : 0.8) * dpr;
+            ctx.strokeStyle = edgeStyle;
+            ctx.lineWidth = edgeWidth;
             ctx.stroke();
-            ctx.restore();
-
-            ctx.restore();
           }
+          ctx.globalAlpha = 1;
+          ctx.setTransform(1, 0, 0, 1, shakeX, shakeY);
         }
 
         // 斬撃の閃光ライン描画
@@ -1526,7 +1550,14 @@
           resizeObserver.observe(canvas);
         }
 
+        // カード自体のサイズ変化（フォント読み込み・メディアクエリ）も監視
+        new ResizeObserver(() => {
+          syncMetrics();
+          canvas.requestPaint();
+        }).observe(card);
+
         // 初回描画を要求
+        syncMetrics();
         canvas.requestPaint();
       }
 

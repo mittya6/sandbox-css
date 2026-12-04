@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>硝子の天文台 — HTML-in-Canvas でめくる本</title>
+  <title>硝子の天文台 — HTML-in-Canvas でめくる観測ノート</title>
   <style>
     * {
       margin: 0;
@@ -12,17 +12,31 @@
     }
 
     :root {
-      /* 古書店の机：生成りのクラフト紙 + 墨 + 朱の一色差し */
-      --ground: #e6ddca;
-      --ground-deep: #d9cfb9;
-      --ink: #2b2722;
-      --ink-soft: #4a433b;
-      --ink-muted: #62584c;
-      --rule: rgba(43, 39, 34, 0.2);
-      --rule-strong: rgba(43, 39, 34, 0.42);
-      --shu: #a8432f;
-      --paper: #f6f1e6;
-      --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", "Shippori Mincho", serif;
+      /* 夜の観測ノート：深い藍の夜空 + 青焼き方眼 + シアンの線と琥珀の発光 */
+      --space: #05080f;
+      --space-deep: #0a1222;
+      --paper: #0e1829;
+      --paper-edge: #0a1220;
+      --grid: rgba(120, 196, 236, 0.07);
+      --grid-strong: rgba(120, 196, 236, 0.13);
+      --text: #dce8f4;
+      --text-soft: #aabdd0;
+      --text-muted: #7a90a8;
+      --line: rgba(130, 200, 240, 0.2);
+      --line-strong: rgba(130, 200, 240, 0.4);
+      --cyan: #62d6f2;
+      --cyan-dim: rgba(98, 214, 242, 0.12);
+      --amber: #f4b860;
+      --amber-glow: rgba(244, 184, 96, 0.45);
+      --sans: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", monospace;
+
+      /* 方眼（青焼きノートの罫） */
+      --page-grid:
+        linear-gradient(var(--grid-strong) 1px, transparent 1px) 0 0 / 90px 90px,
+        linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px) 0 0 / 90px 90px,
+        linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 18px 18px,
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 18px 18px;
     }
 
     body {
@@ -31,12 +45,29 @@
       align-items: center;
       min-height: 100vh;
       padding: 32px 16px;
+      background: linear-gradient(180deg, var(--space-deep), var(--space)) fixed var(--space);
+      color: var(--text);
+      font-family: var(--sans);
+    }
+
+    /* 星の粒を数層重ねた夜空（固定の背景レイヤー） */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
       background:
-        radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(120, 96, 62, 0.16) 100%),
-        var(--ground);
-      color: var(--ink);
-      font-family: var(--serif);
-      font-weight: 500;
+        radial-gradient(1px 1px at 23px 41px, rgba(255, 255, 255, 0.8), transparent),
+        radial-gradient(1px 1px at 141px 97px, rgba(255, 255, 255, 0.55), transparent),
+        radial-gradient(1.5px 1.5px at 77px 163px, rgba(190, 230, 255, 0.75), transparent),
+        radial-gradient(1px 1px at 189px 13px, rgba(255, 255, 255, 0.4), transparent),
+        radial-gradient(1px 1px at 211px 189px, rgba(255, 230, 190, 0.5), transparent),
+        radial-gradient(ellipse 70% 50% at 78% 12%, rgba(40, 90, 150, 0.22), transparent 70%),
+        radial-gradient(ellipse 60% 45% at 12% 88%, rgba(60, 50, 120, 0.2), transparent 70%);
+      background-size:
+        230px 230px, 230px 230px, 230px 230px, 230px 230px, 230px 230px,
+        auto, auto;
     }
 
     .app {
@@ -53,42 +84,52 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: flex-end;
       gap: 8px 24px;
       padding-bottom: 12px;
-      border-bottom: 1px solid var(--rule-strong);
+      border-bottom: 1px solid var(--line);
     }
 
     .title-group h1 {
       font-size: clamp(1.3rem, 2.6vw, 1.7rem);
       font-weight: 700;
-      letter-spacing: 0.18em;
+      letter-spacing: 0.12em;
     }
 
     .title-group p {
-      margin-top: 4px;
-      font-size: 0.82rem;
-      color: var(--ink-muted);
-      letter-spacing: 0.04em;
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--cyan);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
     }
 
     .api-status {
-      font-size: 0.78rem;
-      color: var(--ink-muted);
-      letter-spacing: 0.04em;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .api-status.is-supported::before {
+      content: "●";
+      margin-right: 6px;
+      color: var(--cyan);
     }
 
     .api-status.is-unsupported {
-      color: var(--shu);
+      color: var(--amber);
     }
 
     .api-notice {
       display: none;
       padding: 12px 16px;
-      border-left: 3px solid var(--shu);
-      background: rgba(246, 241, 230, 0.7);
-      color: var(--ink-soft);
-      font-size: 0.86rem;
+      border: 1px solid rgba(244, 184, 96, 0.4);
+      border-left-width: 3px;
+      background: rgba(244, 184, 96, 0.06);
+      color: var(--text-soft);
+      font-size: 0.84rem;
       line-height: 1.8;
     }
 
@@ -98,13 +139,13 @@
 
     .api-notice code,
     .colophon-box code {
-      font-family: inherit;
-      font-size: 0.92em;
-      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.9em;
+      color: var(--cyan);
     }
 
     /* ========================================
-       Canvas ブックステージ（机の上にそのまま置く）
+       Canvas ブックステージ
        ======================================== */
     .stage-shell {
       position: relative;
@@ -124,11 +165,12 @@
     .book-page {
       width: 360px;
       height: 480px;
-      padding: 30px 32px 22px;
-      background: var(--paper);
-      color: var(--ink);
-      font-family: var(--serif);
-      font-weight: 500;
+      padding: 26px 30px 20px;
+      background:
+        var(--page-grid),
+        radial-gradient(ellipse at 50% 40%, var(--paper) 55%, var(--paper-edge) 100%);
+      color: var(--text);
+      font-family: var(--sans);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -141,9 +183,13 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.72rem;
-      letter-spacing: 0.2em;
-      color: var(--ink-muted);
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--line);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.16em;
+      color: var(--text-muted);
+      text-transform: uppercase;
     }
 
     .page-body {
@@ -157,117 +203,183 @@
 
     /* ノンブル */
     .page-footer {
-      text-align: center;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
       font-size: 0.7rem;
-      color: var(--ink-muted);
-      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      letter-spacing: 0.14em;
+    }
+
+    .page-footer::before {
+      content: "GLASS OBSERVATORY";
+      opacity: 0.6;
     }
 
     /* 扉ページ（P.1） */
     .cover-body {
       align-items: center;
       text-align: center;
-      gap: 18px;
+      gap: 16px;
+    }
+
+    .cover-body svg {
+      filter: drop-shadow(0 0 4px rgba(98, 214, 242, 0.6));
     }
 
     .cover-kicker {
-      font-size: 0.72rem;
-      letter-spacing: 0.5em;
-      color: var(--ink-muted);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.42em;
+      color: var(--cyan);
     }
 
     .cover-title {
-      font-size: 1.85rem;
+      font-size: 1.8rem;
       line-height: 1.5;
       font-weight: 700;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.14em;
     }
 
     .cover-title ruby rt,
     .chapter-title ruby rt,
     .story-text ruby rt {
       font-size: 0.5em;
-      color: var(--ink-muted);
+      color: var(--text-muted);
       letter-spacing: 0.04em;
+      text-shadow: none;
     }
 
     .cover-sub {
-      font-size: 0.76rem;
-      color: var(--ink-muted);
+      font-size: 0.74rem;
+      color: var(--text-soft);
       line-height: 1.9;
     }
 
-    /* 蔵書印（朱の角印） */
+    /* 観測所の認定スタンプ（琥珀の丸印） */
     .ex-libris {
-      writing-mode: vertical-rl;
-      margin-top: 4px;
-      padding: 6px 4px;
-      border: 2px solid var(--shu);
-      color: var(--shu);
-      font-size: 0.74rem;
+      width: 84px;
+      height: 84px;
+      padding: 10px;
+      margin-top: 2px;
+      display: grid;
+      place-content: center;
+      gap: 1px;
+      border: 1.5px solid var(--amber);
+      border-radius: 50%;
+      outline: 1px solid rgba(244, 184, 96, 0.4);
+      outline-offset: 3px;
+      color: var(--amber);
+      font-family: var(--mono);
+      font-size: 0.7rem;
       font-weight: 700;
-      letter-spacing: 0.18em;
-      line-height: 1.2;
-      transform: rotate(-3deg);
-      opacity: 0.88;
+      letter-spacing: 0.12em;
+      line-height: 1.3;
+      transform: rotate(-8deg);
+    }
+
+    .ex-libris b {
+      font-size: 0.96rem;
+      letter-spacing: 0.04em;
     }
 
     /* 本文ページ */
     .chapter-num {
-      font-size: 0.72rem;
-      letter-spacing: 0.3em;
-      color: var(--shu);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.22em;
+      color: var(--cyan);
     }
 
     .chapter-title {
-      font-size: 1.26rem;
+      font-size: 1.2rem;
       font-weight: 700;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
       padding-bottom: 8px;
-      border-bottom: 1px solid var(--rule);
+      border-bottom: 1px solid var(--line);
     }
 
     .story-text {
-      font-size: 0.84rem;
+      font-size: 0.8rem;
       line-height: 1.95;
       text-align: justify;
       text-indent: 1em;
-      color: var(--ink-soft);
+      color: var(--text-soft);
     }
 
-    /* 天文台の時計（P.3）— 罫で挟んだ一行 */
+    /* 天文台の時計（P.3）— 計器パネル */
     .astro-clock-box {
       margin-top: 4px;
-      padding: 9px 2px;
-      border-top: 1px solid var(--rule-strong);
-      border-bottom: 1px solid var(--rule-strong);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 4px 12px;
+      padding: 10px 12px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      background: linear-gradient(180deg, rgba(98, 214, 242, 0.08), rgba(98, 214, 242, 0.02));
+      display: grid;
+      gap: 6px;
     }
 
     .astro-clock-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
       font-size: 0.7rem;
-      letter-spacing: 0.2em;
-      color: var(--ink-muted);
+      letter-spacing: 0.18em;
+      color: var(--text-muted);
+    }
+
+    .astro-clock-label .rec {
+      color: var(--amber);
     }
 
     .astro-clock-time {
-      font-size: 0.98rem;
-      font-weight: 700;
+      font-family: var(--mono);
+      font-size: 1.7rem;
+      font-weight: 600;
       letter-spacing: 0.08em;
-      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      color: var(--amber);
+      text-shadow: 0 0 12px var(--amber-glow);
     }
 
-    /* 挿絵（P.4）— 墨一色の星図 */
+    /* 秒の進み具合を示すスイープバー */
+    .clock-sweep {
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(130, 200, 240, 0.14);
+      overflow: hidden;
+    }
+
+    .clock-sweep span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--cyan);
+    }
+
+    /* 挿絵（P.4）— シアン線の星図 */
     .illust-frame {
-      border: 1px solid var(--rule);
+      position: relative;
+      border: 1px dashed var(--line-strong);
       padding: 8px;
       display: flex;
       justify-content: center;
       align-items: center;
+      background: rgba(98, 214, 242, 0.03);
+    }
+
+    .illust-frame svg {
+      filter: drop-shadow(0 0 3px rgba(98, 214, 242, 0.5));
+    }
+
+    .illust-frame::after {
+      content: "FIG.02 — HEXAGON / RA 05h";
+      position: absolute;
+      right: 6px;
+      bottom: 4px;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
     }
 
     .checklist {
@@ -281,14 +393,14 @@
       align-items: center;
       gap: 10px;
       padding: 7px 2px;
-      border-bottom: 1px dotted var(--rule-strong);
-      font-size: 0.8rem;
-      color: var(--ink-soft);
+      border-bottom: 1px dashed var(--line);
+      font-size: 0.78rem;
+      color: var(--text-soft);
       cursor: pointer;
     }
 
     .checklist input[type="checkbox"] {
-      accent-color: var(--shu);
+      accent-color: var(--cyan);
       width: 14px;
       height: 14px;
       cursor: pointer;
@@ -296,27 +408,29 @@
 
     .checklist input[type="checkbox"]:checked + span {
       text-decoration: line-through;
-      text-decoration-color: var(--shu);
-      color: var(--ink-muted);
+      text-decoration-color: var(--cyan);
+      color: var(--text-muted);
     }
 
     /* 縦書きの詩（P.5） */
     .vertical-poem-wrap {
       display: flex;
       justify-content: center;
-      padding: 8px 0;
+      padding: 10px 0;
+      border-top: 1px dashed var(--line);
+      border-bottom: 1px dashed var(--line);
     }
 
     .vertical-poem {
       writing-mode: vertical-rl;
-      height: 148px;
-      font-size: 0.86rem;
+      height: 140px;
+      font-size: 0.84rem;
       line-height: 2.1;
-      letter-spacing: 0.16em;
-      color: var(--ink);
+      letter-spacing: 0.18em;
+      color: var(--text);
     }
 
-    /* 読者の余白（P.6）— 罫線入りの書き込み欄 */
+    /* 観測メモ（P.6） */
     .margin-note-form {
       display: flex;
       flex-direction: column;
@@ -324,35 +438,65 @@
     }
 
     .margin-note-label {
-      font-size: 0.74rem;
-      letter-spacing: 0.14em;
-      color: var(--ink-muted);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.16em;
+      color: var(--text-muted);
     }
 
     .margin-textarea {
       width: 100%;
-      height: 132px;
-      padding: 0 2px;
-      border: none;
-      border-top: 1px solid var(--rule);
+      height: 108px;
+      padding: 0 8px;
+      border: 1px solid var(--line);
+      border-radius: 3px;
       background:
         repeating-linear-gradient(
           to bottom,
           transparent 0,
-          transparent calc(1.65rem - 1px),
-          var(--rule) calc(1.65rem - 1px),
-          var(--rule) 1.65rem
-        );
-      color: var(--ink);
+          transparent calc(1.6rem - 1px),
+          var(--grid-strong) calc(1.6rem - 1px),
+          var(--grid-strong) 1.6rem
+        ),
+        rgba(5, 10, 20, 0.5);
+      color: var(--text);
+      caret-color: var(--amber);
       font: inherit;
-      font-size: 0.82rem;
-      line-height: 1.65rem;
+      font-size: 0.78rem;
+      line-height: 1.6rem;
       resize: none;
       outline: none;
     }
 
     .margin-textarea:focus {
-      border-top-color: var(--shu);
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px var(--cyan-dim);
+    }
+
+    /* 星を灯すたびに点が増える小さな夜空 */
+    .star-sky {
+      position: relative;
+      height: 46px;
+      border-radius: 3px;
+      background: radial-gradient(ellipse at 50% 120%, rgba(40, 90, 150, 0.35), rgba(3, 6, 12, 0.9) 70%);
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    .star-sky i {
+      position: absolute;
+      width: 2px;
+      height: 2px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 4px 1px rgba(190, 230, 255, 0.8);
+    }
+
+    .star-sky i.is-new {
+      width: 3px;
+      height: 3px;
+      background: var(--amber);
+      box-shadow: 0 0 6px 2px var(--amber-glow);
     }
 
     .star-bar {
@@ -360,85 +504,93 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      font-size: 0.78rem;
-      color: var(--ink-soft);
+      font-size: 0.74rem;
+      color: var(--text-soft);
     }
 
     .star-bar strong {
-      color: var(--shu);
+      font-family: var(--mono);
+      font-size: 1rem;
+      color: var(--amber);
     }
 
-    .star-btn {
-      padding: 4px 12px;
-      border: 1px solid var(--rule-strong);
-      border-radius: 2px;
-      background: transparent;
-      color: var(--ink);
-      font: inherit;
-      font-size: 0.76rem;
+    .star-btn,
+    .return-cover-btn {
+      padding: 5px 12px;
+      border: 1px solid var(--cyan);
+      border-radius: 3px;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
       cursor: pointer;
     }
 
-    .star-btn:hover {
-      border-color: var(--shu);
-      color: var(--shu);
+    .star-btn:hover,
+    .return-cover-btn:hover {
+      background: var(--cyan);
+      color: var(--space);
     }
 
     .page-note {
       text-indent: 0;
-      font-size: 0.74rem;
-      color: var(--ink-muted);
+      font-size: 0.7rem;
+      line-height: 1.7;
+      color: var(--text-muted);
     }
 
     .end-mark {
       text-align: right;
-      font-size: 0.82rem;
-      color: var(--ink-muted);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--cyan);
       letter-spacing: 0.3em;
     }
 
-    /* 奥付（P.8） */
+    /* 奥付（P.8）— 仕様表 */
     .colophon-box {
-      padding: 14px 4px;
-      border-top: 1px solid var(--rule-strong);
-      border-bottom: 1px solid var(--rule-strong);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 0.74rem;
-      line-height: 1.75;
-      color: var(--ink-soft);
+      padding: 14px 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      background: rgba(98, 214, 242, 0.04);
+      font-size: 0.72rem;
+      line-height: 1.65;
+      color: var(--text-soft);
+    }
+
+    .colophon-spec {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px 12px;
+      margin-top: 10px;
+    }
+
+    .colophon-box dt {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      padding-top: 2px;
     }
 
     .colophon-title {
-      font-size: 0.96rem;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--line);
+      font-size: 0.92rem;
       font-weight: 700;
-      letter-spacing: 0.08em;
-      margin-bottom: 4px;
-      color: var(--ink);
+      letter-spacing: 0.06em;
+      color: var(--text);
     }
 
     .return-cover-btn {
       align-self: center;
       margin-top: 6px;
-      padding: 6px 16px;
-      border: 1px solid var(--rule-strong);
-      border-radius: 2px;
-      background: transparent;
-      color: var(--ink);
-      font: inherit;
-      font-size: 0.78rem;
-      letter-spacing: 0.1em;
-      cursor: pointer;
-    }
-
-    .return-cover-btn:hover {
-      border-color: var(--shu);
-      color: var(--shu);
+      padding: 7px 18px;
     }
 
     /* ========================================
-       頁送り（本の下の一行）
+       ページ送り（本の下）
        ======================================== */
     .controls {
       display: flex;
@@ -447,30 +599,31 @@
       align-items: center;
       gap: 12px;
       padding-top: 12px;
-      border-top: 1px solid var(--rule-strong);
+      border-top: 1px solid var(--line);
     }
 
     .nav-btn {
-      padding: 4px 2px;
-      border: none;
-      border-bottom: 1px solid transparent;
-      background: none;
-      color: var(--ink);
-      font: inherit;
-      font-size: 0.86rem;
-      letter-spacing: 0.1em;
+      padding: 6px 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: 3px;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.12em;
       cursor: pointer;
-      transition: color 0.15s, border-color 0.15s;
+      transition: color 0.15s, border-color 0.15s, background-color 0.15s;
     }
 
     .nav-btn:hover:not(:disabled) {
-      color: var(--shu);
-      border-bottom-color: var(--shu);
+      color: var(--cyan);
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
     }
 
     .nav-btn:disabled {
-      color: var(--ink-muted);
-      opacity: 0.45;
+      color: var(--text-muted);
+      opacity: 0.4;
       cursor: default;
     }
 
@@ -478,46 +631,48 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
     }
 
     .spread-dots {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
     }
 
     .spread-dot {
-      min-width: 28px;
-      padding: 2px 6px;
-      border: none;
-      border-bottom: 2px solid transparent;
+      min-width: 34px;
+      padding: 3px 6px;
+      border: 1px solid transparent;
+      border-radius: 3px;
       background: none;
-      color: var(--ink-muted);
-      font: inherit;
-      font-size: 0.86rem;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 0.76rem;
       cursor: pointer;
       transition: color 0.15s, border-color 0.15s;
     }
 
     .spread-dot:hover {
-      color: var(--ink);
+      color: var(--text);
     }
 
     .spread-dot.is-active {
-      color: var(--shu);
-      border-bottom-color: var(--shu);
+      color: var(--cyan);
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
     }
 
     .page-indicator {
+      font-family: var(--mono);
       font-size: 0.7rem;
-      color: var(--ink-muted);
-      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      letter-spacing: 0.14em;
     }
 
     .hint {
-      font-size: 0.76rem;
-      color: var(--ink-muted);
+      font-size: 0.8rem;
+      color: var(--text-muted);
       line-height: 1.8;
       text-align: center;
     }
@@ -530,7 +685,7 @@
       .book-page {
         width: 280px;
         height: 390px;
-        padding: 20px 20px 16px;
+        padding: 18px 18px 14px;
       }
 
       .cover-title {
@@ -538,16 +693,28 @@
       }
 
       .story-text {
-        font-size: 0.74rem;
+        font-size: 0.72rem;
         line-height: 1.72;
       }
 
+      .astro-clock-time {
+        font-size: 1.3rem;
+      }
+
       .vertical-poem {
-        height: 120px;
+        height: 112px;
       }
 
       .margin-textarea {
-        height: 100px;
+        height: 72px;
+      }
+
+      .star-sky {
+        height: 32px;
+      }
+
+      .colophon-box {
+        font-size: 0.7rem;
       }
     }
   </style>
@@ -557,7 +724,7 @@
     <header class="header">
       <div class="title-group">
         <h1>硝子の天文台</h1>
-        <p>HTML-in-Canvas でめくる、生きた頁の本</p>
+        <p>Glass Observatory — Field Notes / HTML-in-Canvas</p>
       </div>
       <p id="api-status" class="api-status">API 確認中…</p>
     </header>
@@ -578,127 +745,139 @@
       <canvas
         id="book-canvas"
         content="drawable"
-        aria-label="ページをめくれるインタラクティブ書物『硝子の天文台』"
+        aria-label="ページをめくれるインタラクティブな観測ノート『硝子の天文台』"
       >
         <!-- ===== P.1：扉ページ ===== -->
         <article class="book-page" data-page="0" drawable>
           <header class="page-header">
-            <span>星見書房</span>
-            <span>扉</span>
+            <span>Field Notes</span>
+            <span>Vol.01</span>
           </header>
           <div class="page-body cover-body">
-            <svg width="96" height="40" viewBox="0 0 96 40" aria-hidden="true">
-              <g stroke="#2b2722" stroke-width="0.8" opacity="0.55">
-                <line x1="10" y1="28" x2="34" y2="14" />
-                <line x1="34" y1="14" x2="58" y2="22" />
-                <line x1="58" y1="22" x2="84" y2="8" />
+            <svg width="120" height="48" viewBox="0 0 120 48" aria-hidden="true">
+              <g stroke="#62d6f2" stroke-width="0.8" opacity="0.7">
+                <line x1="12" y1="34" x2="40" y2="16" />
+                <line x1="40" y1="16" x2="70" y2="26" />
+                <line x1="70" y1="26" x2="104" y2="10" />
+                <line x1="70" y1="26" x2="82" y2="42" />
               </g>
-              <g fill="#2b2722">
-                <circle cx="10" cy="28" r="1.8" />
-                <circle cx="34" cy="14" r="2.4" />
-                <circle cx="58" cy="22" r="1.9" />
-                <circle cx="84" cy="8" r="2.1" />
+              <g fill="#dce8f4">
+                <circle cx="12" cy="34" r="1.8" />
+                <circle cx="40" cy="16" r="2.6" />
+                <circle cx="70" cy="26" r="2" />
+                <circle cx="104" cy="10" r="2.3" />
+                <circle cx="82" cy="42" r="1.5" />
               </g>
+              <circle cx="40" cy="16" r="6" fill="none" stroke="#f4b860" stroke-width="0.7" />
             </svg>
-            <p class="cover-kicker">短篇</p>
+            <p class="cover-kicker">OBSERVATION LOG</p>
             <h2 class="cover-title">
               <ruby>硝子<rp>(</rp><rt>がらす</rt><rp>)</rp></ruby>の<ruby>天文台<rp>(</rp><rt>てんもんだい</rt><rp>)</rp></ruby>
             </h2>
             <p class="cover-sub">
-              右下や左下の角をつまむと、<br>指先に合わせて頁がめくれます。
+              右下や左下の角をつまむと、<br>指先に合わせてページがめくれます。
             </p>
-            <div class="ex-libris">星見文庫</div>
+            <div class="ex-libris" aria-label="観測所スタンプ No.07">
+              <span>OBS.</span><b>No.07</b><span>2026</span>
+            </div>
           </div>
-          <footer class="page-footer">1</footer>
+          <footer class="page-footer">01</footer>
         </article>
 
         <!-- ===== P.2：第一章 ===== -->
         <article class="book-page" data-page="1" drawable>
           <header class="page-header">
-            <span>硝子の天文台</span>
-            <span>第一章</span>
+            <span>Log 01</span>
+            <span>23:40 / Clear</span>
           </header>
           <div class="page-body">
-            <p class="chapter-num">第一章</p>
+            <p class="chapter-num">CH.01 ― 第一章</p>
             <h2 class="chapter-title">
               <ruby>星屑<rp>(</rp><rt>ほしくず</rt><rp>)</rp></ruby>の<ruby>書庫<rp>(</rp><rt>しょこ</rt><rp>)</rp></ruby>
             </h2>
             <p class="story-text">
               霧の深い丘の上に、古い<ruby>硝子<rp>(</rp><rt>がらす</rt><rp>)</rp></ruby>張りの天文台が建っていた。
-              真夜中になると、丸天井のすき間から細かな星明かりが差し込み、書架に並んだ革装丁の背文字をそっと照らし出す。
+              真夜中になると、丸天井のすき間から細かな星明かりが差し込み、計器盤の目盛りと観測ノートの方眼を青白く浮かび上がらせる。
             </p>
             <p class="story-text">
-              書庫のいちばん奥に置かれた一冊だけは、ほかの本と少し違っていた。
-              開いた<ruby>頁<rp>(</rp><rt>ページ</rt><rp>)</rp></ruby>の中で時計の針が静かに時を刻み、読者が余白に記した言葉が、そのままインクの匂いをまとって息づくのである。
+              机に開かれた一冊のノートだけは、ほかの記録と少し違っていた。
+              ページの中で時計が静かに時を刻み、観測者が書き込んだ言葉が、そのまま光る文字として息づいているのである。
             </p>
             <p class="story-text">
-              さあ、右下の角にそっと指を掛けて、次の頁をめくってみよう。
+              さあ、右下の角にそっと指を掛けて、次のページをめくってみよう。
             </p>
           </div>
-          <footer class="page-footer">2</footer>
+          <footer class="page-footer">02</footer>
         </article>
 
         <!-- ===== P.3：第二章 + リアルタイム天文時計 ===== -->
         <article class="book-page" data-page="2" drawable>
           <header class="page-header">
-            <span>硝子の天文台</span>
-            <span>第二章</span>
+            <span>Log 02</span>
+            <span>Live Instrument</span>
           </header>
           <div class="page-body">
-            <p class="chapter-num">第二章</p>
+            <p class="chapter-num">CH.02 ― 第二章</p>
             <h2 class="chapter-title">
               <ruby>光<rp>(</rp><rt>ひかり</rt><rp>)</rp></ruby>を<ruby>折<rp>(</rp><rt>お</rt><rp>)</rp></ruby>り<ruby>畳<rp>(</rp><rt>たた</rt><rp>)</rp></ruby>む
             </h2>
             <p class="story-text">
               紙の端をつまんで持ち上げると、折り目の稜線に沿って淡い光と影が生まれる。
-              平らだった物語は一瞬だけ曲線を描き、裏側に隠れていた新しい夜空をそっとこちらへ運んでくる。
+              平らだった星図は一瞬だけ曲線を描き、裏側に隠れていた新しい夜空をそっとこちらへ運んでくる。
             </p>
             <p class="story-text">
-              この頁に埋め込まれた天文時計は、本物の DOM として動き続けている。
-              ページをゆっくりめくりながら覗き込めば、折れ曲がった紙の上でも秒の刻みが止まらないのが見えるはずだ。
+              下の計器は本物の DOM として動き続けている。
+              ゆっくりめくりながら覗き込めば、折れ曲がった紙の上でも秒の刻みが止まらないのがわかるはずだ。
             </p>
             <div class="astro-clock-box">
-              <span class="astro-clock-label">天文台標準時</span>
-              <time id="astro-clock" class="astro-clock-time">――時――分――秒</time>
+              <span class="astro-clock-label">
+                <span>OBS. STANDARD TIME</span>
+                <span class="rec">● REC</span>
+              </span>
+              <time id="astro-clock" class="astro-clock-time">--:--:--</time>
+              <div class="clock-sweep" aria-hidden="true"><span id="clock-sweep"></span></div>
             </div>
           </div>
-          <footer class="page-footer">3</footer>
+          <footer class="page-footer">03</footer>
         </article>
 
-        <!-- ===== P.4：挿絵 + 観測チェックリスト ===== -->
+        <!-- ===== P.4：星図 + 観測チェックリスト ===== -->
         <article class="book-page" data-page="3" drawable>
           <header class="page-header">
-            <span>観測記録</span>
-            <span>第二章</span>
+            <span>Log 02</span>
+            <span>Star Chart</span>
           </header>
           <div class="page-body">
             <div class="illust-frame">
               <svg width="240" height="118" viewBox="0 0 240 118" aria-hidden="true">
-                <path d="M46 18 A16 16 0 1 0 60 41 A14 14 0 0 1 46 18 Z" fill="none" stroke="#2b2722" stroke-width="1" />
-                <g stroke="#2b2722" stroke-width="0.8" opacity="0.5">
+                <!-- 照準の十字線 -->
+                <g stroke="#62d6f2" stroke-width="0.5" opacity="0.35">
+                  <line x1="132" y1="4" x2="132" y2="92" />
+                  <line x1="60" y1="48" x2="232" y2="48" />
+                  <circle cx="132" cy="48" r="16" fill="none" />
+                  <circle cx="132" cy="48" r="34" fill="none" stroke-dasharray="2 3" />
+                </g>
+                <path d="M46 18 A16 16 0 1 0 60 41 A14 14 0 0 1 46 18 Z" fill="rgba(244,184,96,0.12)" stroke="#f4b860" stroke-width="1" />
+                <g stroke="#62d6f2" stroke-width="0.9" opacity="0.8">
                   <line x1="95" y1="30" x2="132" y2="48" />
                   <line x1="132" y1="48" x2="165" y2="26" />
                   <line x1="165" y1="26" x2="198" y2="44" />
                   <line x1="132" y1="48" x2="152" y2="78" />
                 </g>
-                <g fill="#2b2722">
-                  <circle cx="95" cy="30" r="2.6" />
-                  <circle cx="132" cy="48" r="3.2" />
-                  <circle cx="165" cy="26" r="2.4" />
-                  <circle cx="198" cy="44" r="2.8" />
-                  <circle cx="152" cy="78" r="2.2" />
-                  <circle cx="24" cy="74" r="1.3" opacity="0.7" />
-                  <circle cx="78" cy="84" r="1.4" opacity="0.6" />
-                  <circle cx="212" cy="22" r="1.5" opacity="0.8" />
+                <g fill="#dce8f4">
+                  <circle cx="95" cy="30" r="2.4" />
+                  <circle cx="132" cy="48" r="3" />
+                  <circle cx="165" cy="26" r="2.2" />
+                  <circle cx="198" cy="44" r="2.6" />
+                  <circle cx="152" cy="78" r="2" />
+                  <circle cx="24" cy="74" r="1.2" opacity="0.7" />
+                  <circle cx="78" cy="84" r="1.3" opacity="0.6" />
+                  <circle cx="212" cy="22" r="1.4" opacity="0.8" />
                 </g>
-                <path d="M0 108 Q60 92 120 100 T240 94" fill="none" stroke="#2b2722" stroke-width="1" />
-                <g stroke="#2b2722" stroke-width="0.5" opacity="0.45">
-                  <line x1="8" y1="112" x2="232" y2="112" />
-                  <line x1="20" y1="115" x2="220" y2="115" />
-                </g>
+                <path d="M0 106 Q60 92 120 100 T240 94" fill="none" stroke="#62d6f2" stroke-width="0.8" opacity="0.5" />
               </svg>
             </div>
-            <p class="chapter-num">今夜の観測</p>
+            <p class="chapter-num">TONIGHT ― 今夜の観測</p>
             <ul class="checklist">
               <li>
                 <label>
@@ -715,28 +894,28 @@
               <li>
                 <label>
                   <input type="checkbox">
-                  <span>次の見開きの余白に今日の感想を書き残す</span>
+                  <span>次の見開きのメモ欄に今夜の記録を残す</span>
                 </label>
               </li>
             </ul>
           </div>
-          <footer class="page-footer">4</footer>
+          <footer class="page-footer">04</footer>
         </article>
 
         <!-- ===== P.5：第三章 + 縦書きの詩 ===== -->
         <article class="book-page" data-page="4" drawable>
           <header class="page-header">
-            <span>硝子の天文台</span>
-            <span>第三章</span>
+            <span>Log 03</span>
+            <span>02:15 / Calm</span>
           </header>
           <div class="page-body">
-            <p class="chapter-num">第三章</p>
+            <p class="chapter-num">CH.03 ― 第三章</p>
             <h2 class="chapter-title">
               <ruby>記<rp>(</rp><rt>しる</rt><rp>)</rp></ruby>された<ruby>余白<rp>(</rp><rt>よはく</rt><rp>)</rp></ruby>
             </h2>
             <p class="story-text">
-              天文台の主は、どんな書物にも読者のための余白を残しておいた。
-              縦に並ぶ小さな詩句のとなりへ、思い思いの言葉を書き添えるたび、丸天井の夜空に新しい星がひとつ灯るという。
+              天文台の主は、どの観測ノートにも観測者のための余白を残しておいた。
+              縦に並ぶ小さな詩句のとなりへ言葉を書き添えるたび、丸天井の夜空に新しい星がひとつ灯るという。
             </p>
             <div class="vertical-poem-wrap">
               <p class="vertical-poem">
@@ -748,103 +927,108 @@
               </p>
             </div>
           </div>
-          <footer class="page-footer">5</footer>
+          <footer class="page-footer">05</footer>
         </article>
 
-        <!-- ===== P.6：書き込める読者の余白 ===== -->
+        <!-- ===== P.6：書き込める観測メモ ===== -->
         <article class="book-page" data-page="5" drawable>
           <header class="page-header">
-            <span>読者の余白</span>
-            <span>第三章</span>
+            <span>Log 03</span>
+            <span>Your Entry</span>
           </header>
           <div class="page-body">
-            <p class="chapter-num">読者の余白</p>
+            <p class="chapter-num">ENTRY ― 観測メモ</p>
             <div class="margin-note-form">
-              <label class="margin-note-label" for="reader-note">あなたの観測メモ</label>
+              <label class="margin-note-label" for="reader-note">NOTE / あなたの観測メモ</label>
               <textarea
                 id="reader-note"
                 class="margin-textarea"
                 spellcheck="false"
-              >今夜の空は澄みわたり、紙の折り目から柔らかな星明かりがこぼれている。HTML-in-Canvas のおかげで、書いた文字のまま本をめくることができた。</textarea>
+              >今夜の空は澄みわたり、方眼の上に青白い星明かりがこぼれている。HTML-in-Canvas のおかげで、書いた文字のままノートをめくることができた。</textarea>
 
+              <div id="star-sky" class="star-sky" aria-hidden="true"></div>
               <div class="star-bar">
-                <span>夜空に灯した星　<strong id="star-count">7</strong> 個</span>
-                <button id="add-star-btn" class="star-btn" type="button">星を灯す</button>
+                <span>夜空に灯した星　<strong id="star-count">7</strong></span>
+                <button id="add-star-btn" class="star-btn" type="button">+ 星を灯す</button>
               </div>
             </div>
             <p class="story-text page-note">
               ※ メモを書き換えてからページをめくると、編集後の文章がそのまま紙のカーブに乗って裏返ります。
             </p>
           </div>
-          <footer class="page-footer">6</footer>
+          <footer class="page-footer">06</footer>
         </article>
 
         <!-- ===== P.7：終章 ===== -->
         <article class="book-page" data-page="6" drawable>
           <header class="page-header">
-            <span>硝子の天文台</span>
-            <span>終章</span>
+            <span>Log 04</span>
+            <span>05:02 / Dawn</span>
           </header>
           <div class="page-body">
-            <p class="chapter-num">終章</p>
+            <p class="chapter-num">FINAL ― 終章</p>
             <h2 class="chapter-title">
               <ruby>次<rp>(</rp><rt>つぎ</rt><rp>)</rp></ruby>の<ruby>頁<rp>(</rp><rt>ページ</rt><rp>)</rp></ruby>へ
             </h2>
             <p class="story-text">
               東の空がわずかに白み始めるころ、硝子の天文台は静かに丸天井を閉じる。
-              けれど書庫の机に開かれた一冊の中には、夜じゅう集めた星明かりと、読者の残した言葉がそのまま閉じ込められている。
+              けれど机に開かれたノートの中には、夜じゅう集めた星明かりと、観測者の残した言葉がそのまま閉じ込められている。
             </p>
             <p class="story-text">
-              画面の上のテキストであっても、紙をめくる手触りと物語の余韻を宿すことはできる。
-              HTML の豊かな組版と Canvas の自由な表現が出会う場所で、新しい書物の旅はまだ始まったばかりだ。
+              画面の上のテキストであっても、紙をめくる手触りと夜の余韻を宿すことはできる。
+              HTML の豊かな組版と Canvas の自由な表現が出会う場所で、新しい観測はまだ始まったばかりだ。
             </p>
-            <p class="end-mark">
-              — 了 —
-            </p>
+            <p class="end-mark">END OF LOG</p>
           </div>
-          <footer class="page-footer">7</footer>
+          <footer class="page-footer">07</footer>
         </article>
 
-        <!-- ===== P.8：奥付 ===== -->
+        <!-- ===== P.8：奥付（仕様表） ===== -->
         <article class="book-page" data-page="7" drawable>
           <header class="page-header">
-            <span>硝子の天文台</span>
-            <span>奥付</span>
+            <span>Spec Sheet</span>
+            <span>Colophon</span>
           </header>
           <div class="page-body" style="justify-content: center; gap: 18px;">
             <div class="colophon-box">
-              <div class="colophon-title">硝子の天文台 — 特別電子版</div>
-              <div>仕様：HTML-in-Canvas API（<code>&lt;canvas content="drawable"&gt;</code>）</div>
-              <div>描画：<code>ctx.drawElementImage()</code> + 折り目幾何学クリップ</div>
-              <div>特徴：ルビ・縦書き・リアルタイム時計・フォーム入力を保持したままページカールを実現</div>
-              <div>発行：星見書房 デジタル組版室</div>
+              <p class="colophon-title">硝子の天文台 — Field Notes</p>
+              <dl class="colophon-spec">
+              <dt>API</dt>
+              <dd>HTML-in-Canvas（<code>content="drawable"</code>）</dd>
+              <dt>RENDER</dt>
+              <dd><code>drawElementImage()</code> ＋ 折り目の幾何クリップ</dd>
+              <dt>LIVE</dt>
+              <dd>ルビ・縦書き・計器時計・フォーム入力を保ったままページをめくる</dd>
+              <dt>ISSUED</dt>
+              <dd>硝子の天文台 観測記録室</dd>
+              </dl>
             </div>
             <button id="return-cover-btn" class="return-cover-btn" type="button">
-              扉へ戻る
+              ← 表紙へ戻る
             </button>
           </div>
-          <footer class="page-footer">8</footer>
+          <footer class="page-footer">08</footer>
         </article>
       </canvas>
     </section>
 
     <section class="controls" aria-label="ページ操作">
-      <button id="prev-btn" class="nav-btn" type="button" disabled>‹ 前の頁</button>
+      <button id="prev-btn" class="nav-btn" type="button" disabled>← PREV</button>
       <div class="controls-center">
         <div id="spread-dots" class="spread-dots" role="tablist" aria-label="見開き選択">
-          <button class="spread-dot is-active" type="button" data-spread="0" aria-label="1–2ページ">一</button>
-          <button class="spread-dot" type="button" data-spread="1" aria-label="3–4ページ">二</button>
-          <button class="spread-dot" type="button" data-spread="2" aria-label="5–6ページ">三</button>
-          <button class="spread-dot" type="button" data-spread="3" aria-label="7–8ページ">四</button>
+          <button class="spread-dot is-active" type="button" data-spread="0" aria-label="1–2ページ">01</button>
+          <button class="spread-dot" type="button" data-spread="1" aria-label="3–4ページ">02</button>
+          <button class="spread-dot" type="button" data-spread="2" aria-label="5–6ページ">03</button>
+          <button class="spread-dot" type="button" data-spread="3" aria-label="7–8ページ">04</button>
         </div>
-        <span id="page-indicator" class="page-indicator">一・二頁 ／ 全八頁</span>
+        <span id="page-indicator" class="page-indicator">P.01–02 / 08</span>
       </div>
-      <button id="next-btn" class="nav-btn" type="button">次の頁 ›</button>
+      <button id="next-btn" class="nav-btn" type="button">NEXT →</button>
     </section>
 
     <p class="hint">
-      本の右下・左下の角をつまんでめくります（クリック、← → キーでも可）。<br>
-      頁の中のチェックや書き込み欄は、そのまま操作できます。
+      ノートの右下・左下の角をつまんでめくります（クリック、← → キーでも可）。<br>
+      ページの中のチェックやメモ欄は、そのまま操作できます。
     </p>
   </main>
 
@@ -853,6 +1037,8 @@
       const canvas = document.getElementById("book-canvas");
       const pages = Array.from(canvas.querySelectorAll(".book-page"));
       const astroClockEl = document.getElementById("astro-clock");
+      const clockSweepEl = document.getElementById("clock-sweep");
+      const starSkyEl = document.getElementById("star-sky");
       const starCountEl = document.getElementById("star-count");
       const addStarBtn = document.getElementById("add-star-btn");
       const returnCoverBtn = document.getElementById("return-cover-btn");
@@ -894,30 +1080,35 @@
       // ========================================
       // 2. ページ内のライブ HTML 機能（天文時計・星ボタン）
       // ========================================
-      // 0〜99 を漢数字に（例：14 → 十四、30 → 三十、0 → 〇）
-      const KANJI_DIGITS = ["〇", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
-      function toKanji(n) {
-        if (n < 10) return KANJI_DIGITS[n];
-        const tens = Math.floor(n / 10);
-        const ones = n % 10;
-        return (tens > 1 ? KANJI_DIGITS[tens] : "") + "十" + (ones ? KANJI_DIGITS[ones] : "");
-      }
+      const pad2 = (n) => String(n).padStart(2, "0");
 
+      // 計器時計：HH:MM:SS ＋ 秒のスイープバー（DOM 更新で paint イベントが発火し再描画される）
       function updateAstroClock() {
         const now = new Date();
-        const h = now.getHours();
-        const period = h < 12 ? "午前" : "午後";
-        const h12 = h % 12;
+        const sec = now.getSeconds();
         astroClockEl.textContent =
-          `${period}${toKanji(h12)}時${toKanji(now.getMinutes())}分${toKanji(now.getSeconds())}秒`;
+          `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(sec)}`;
+        clockSweepEl.style.width = `${((sec + 1) / 60) * 100}%`;
       }
       updateAstroClock();
       setInterval(updateAstroClock, 500);
 
+      // 小さな夜空：星を灯すたびに点を 1 つ追加（最新の星だけ琥珀色）
+      function addSkyStar(isNew) {
+        starSkyEl.querySelector(".is-new")?.classList.remove("is-new");
+        const star = document.createElement("i");
+        star.style.left = `${4 + Math.random() * 92}%`;
+        star.style.top = `${10 + Math.random() * 78}%`;
+        if (isNew) star.classList.add("is-new");
+        starSkyEl.appendChild(star);
+      }
+
       let stars = 7;
+      for (let i = 0; i < stars; i++) addSkyStar(false);
       addStarBtn.addEventListener("click", () => {
         stars += 1;
         starCountEl.textContent = String(stars);
+        addSkyStar(true);
       });
 
       // ========================================
@@ -1047,7 +1238,7 @@
         const leftNum = currentSpread * 2 + 1;
         const rightNum = currentSpread * 2 + 2;
         indicatorEl.textContent =
-          `${toKanji(leftNum)}・${toKanji(rightNum)}頁 ／ 全${toKanji(pages.length)}頁`;
+          `P.${pad2(leftNum)}–${pad2(rightNum)} / ${pad2(pages.length)}`;
 
         if (apiSupported) {
           const busy = Boolean(flip && flip.mode === "auto");
@@ -1216,22 +1407,22 @@
 
         // 机に落ちる本のドロップシャドウ
         ctx.save();
-        ctx.shadowColor = "rgba(70, 50, 28, 0.34)";
+        ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
         ctx.shadowBlur = 28 * dpr;
         ctx.shadowOffsetY = 12 * dpr;
 
-        // 藍染めのクロス装
+        // 艶消しの濃紺ハードカバー（観測ノートの表紙）
         const coverGrad = ctx.createLinearGradient(
           -(pageW + padX) * dpr,
           0,
           (pageW + padX) * dpr,
           0
         );
-        coverGrad.addColorStop(0, "#26324a");
-        coverGrad.addColorStop(0.47, "#2e3b56");
-        coverGrad.addColorStop(0.5, "#1c2538");
-        coverGrad.addColorStop(0.53, "#2e3b56");
-        coverGrad.addColorStop(1, "#26324a");
+        coverGrad.addColorStop(0, "#111a2c");
+        coverGrad.addColorStop(0.47, "#18233a");
+        coverGrad.addColorStop(0.5, "#070b14");
+        coverGrad.addColorStop(0.53, "#18233a");
+        coverGrad.addColorStop(1, "#111a2c");
 
         ctx.fillStyle = coverGrad;
         ctx.beginPath();
@@ -1245,9 +1436,9 @@
         ctx.fill();
         ctx.restore();
 
-        // 表紙の空押し（型押し）ライン
+        // 表紙の縁取り（シアンの細線）
         ctx.save();
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.1)";
+        ctx.strokeStyle = "rgba(98, 214, 242, 0.22)";
         ctx.lineWidth = 1 * dpr;
         ctx.beginPath();
         ctx.roundRect(
@@ -1266,14 +1457,14 @@
 
         // 左の紙束
         ctx.save();
-        ctx.fillStyle = "#e4dac6";
+        ctx.fillStyle = "#16233a";
         ctx.fillRect(
           -(pageW + leftThickness) * dpr,
           2 * dpr,
           leftThickness * dpr,
           (pageH - 4) * dpr
         );
-        ctx.strokeStyle = "rgba(110, 88, 62, 0.35)";
+        ctx.strokeStyle = "rgba(98, 214, 242, 0.22)";
         ctx.lineWidth = 0.8 * dpr;
         for (let x = 2; x < leftThickness; x += 2.2) {
           ctx.beginPath();
@@ -1283,7 +1474,7 @@
         }
 
         // 右の紙束
-        ctx.fillStyle = "#e4dac6";
+        ctx.fillStyle = "#16233a";
         ctx.fillRect(
           pageW * dpr,
           2 * dpr,
@@ -1303,11 +1494,11 @@
       function drawSpineCrease(dpr) {
         const creaseW = 34;
         const grad = ctx.createLinearGradient(-creaseW * dpr, 0, creaseW * dpr, 0);
-        grad.addColorStop(0, "rgba(25, 18, 12, 0)");
-        grad.addColorStop(0.38, "rgba(25, 18, 12, 0.14)");
-        grad.addColorStop(0.5, "rgba(15, 10, 6, 0.36)");
-        grad.addColorStop(0.62, "rgba(25, 18, 12, 0.14)");
-        grad.addColorStop(1, "rgba(25, 18, 12, 0)");
+        grad.addColorStop(0, "rgba(0, 2, 8, 0)");
+        grad.addColorStop(0.38, "rgba(0, 2, 8, 0.25)");
+        grad.addColorStop(0.5, "rgba(0, 2, 8, 0.6)");
+        grad.addColorStop(0.62, "rgba(0, 2, 8, 0.25)");
+        grad.addColorStop(1, "rgba(0, 2, 8, 0)");
         ctx.fillStyle = grad;
         ctx.fillRect(-creaseW * dpr, 0, creaseW * 2 * dpr, pageH * dpr);
       }
@@ -1397,9 +1588,9 @@
             (mx + nx * underShadowW) * dpr,
             (my + ny * underShadowW) * dpr
           );
-          ug.addColorStop(0, `rgba(12, 9, 6, ${0.42 * shadowStrength})`);
-          ug.addColorStop(0.45, `rgba(12, 9, 6, ${0.14 * shadowStrength})`);
-          ug.addColorStop(1, "rgba(12, 9, 6, 0)");
+          ug.addColorStop(0, `rgba(0, 2, 8, ${0.6 * shadowStrength})`);
+          ug.addColorStop(0.45, `rgba(0, 2, 8, ${0.2 * shadowStrength})`);
+          ug.addColorStop(1, "rgba(0, 2, 8, 0)");
           ctx.fillStyle = ug;
           ctx.fillRect(-pageW * dpr, 0, pageW * 2 * dpr, pageH * dpr);
           ctx.restore();
@@ -1430,12 +1621,12 @@
 
           const castW = Math.min(54, 14 + dist * 0.12);
           ctx.save();
-          ctx.shadowColor = `rgba(8, 6, 4, ${0.36 * shadowStrength})`;
+          ctx.shadowColor = `rgba(0, 0, 0, ${0.55 * shadowStrength})`;
           ctx.shadowBlur = castW * 0.65 * dpr;
           ctx.shadowOffsetX = -nx * 6 * dpr;
           ctx.shadowOffsetY = 8 * dpr;
           tracePoly(backPoly, dpr);
-          ctx.fillStyle = "rgba(30, 24, 18, 0.9)";
+          ctx.fillStyle = "rgba(4, 8, 16, 0.9)";
           ctx.fill();
           ctx.restore();
           ctx.restore();
@@ -1466,10 +1657,10 @@
             (mx - nx * curlBand) * dpr,
             (my - ny * curlBand) * dpr
           );
-          curlGrad.addColorStop(0, `rgba(22, 16, 10, ${0.28 * shadowStrength})`);
-          curlGrad.addColorStop(0.18, `rgba(255, 252, 244, ${0.46 * shadowStrength})`);
-          curlGrad.addColorStop(0.55, `rgba(255, 252, 244, ${0.1 * shadowStrength})`);
-          curlGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+          curlGrad.addColorStop(0, `rgba(0, 2, 8, ${0.45 * shadowStrength})`);
+          curlGrad.addColorStop(0.18, `rgba(150, 220, 250, ${0.2 * shadowStrength})`);
+          curlGrad.addColorStop(0.55, `rgba(150, 220, 250, ${0.05 * shadowStrength})`);
+          curlGrad.addColorStop(1, "rgba(150, 220, 250, 0)");
           ctx.fillStyle = curlGrad;
           ctx.fillRect(
             (-pageW - 120) * dpr,
@@ -1480,7 +1671,7 @@
 
           // 紙の縁（エッジ）をうっすら強調して厚みを出す
           tracePoly(backPoly, dpr);
-          ctx.strokeStyle = "rgba(120, 92, 60, 0.35)";
+          ctx.strokeStyle = "rgba(98, 214, 242, 0.5)";
           ctx.lineWidth = 1.2 * dpr;
           ctx.stroke();
 
